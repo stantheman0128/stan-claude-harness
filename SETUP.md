@@ -13,7 +13,7 @@
 
 | 東西 | 路徑 | 說明 |
 |---|---|---|
-| 全域指令 | `CLAUDE.md` | 工作流規則 v2.15：何時載 skill、subagent 派工、證據紀律、版本與 commit 慣例、humanizer、Projects 資料夾規矩 |
+| 全域指令 | `CLAUDE.md` | 工作流規則 v2.16：何時載 skill、subagent 派工、證據紀律、版本與 commit 慣例、humanizer、Projects 資料夾規矩 |
 | commit 前清單 | `REVIEW.md` | 改這個 repo 時照 diff 命中的項目查（hook、plugin、CLAUDE.md、settings 等 15 列）；一律讀 master 版：`git show master:REVIEW.md` |
 | 設定 | `settings.json` | 權限、hooks 掛載、enabledPlugins、marketplace 指標（指向下面的 local-plugins） |
 | 狀態列 | `statusline.sh` | 自製 statusline（context%、effort 顯示） |
