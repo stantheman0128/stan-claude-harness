@@ -8,6 +8,7 @@
 |---|---|---|
 | 改了 overlay 或 plugin cache（`overlays/**`、`plugins/cache/**`） | 標記對得上 `overlays/markers.json`；`claude plugin validate` 前後都過；上游原檔有備份 | superpowers overlay 升版遺失、impeccable 4.10.0 標記 0/5 |
 | `hooks/*.py` | `py -m py_compile`；在 scratchpad sandbox 驗 task-notification、subagent 回報、slash 指令都不注入，一般訊息照常 | router 誤觸發（jolly-hopper） |
+| `hooks/harness-autosync.py`、`scripts/inspect_repo.py`、`evals/harness-rules/guard.py`、`run.py` | 跑對應的 `py -I tests/test_*.py` 全過；補洞時先加一個在舊版會紅的案例 | 2026-11-24 安全審查四輪 |
 | `skills/skill-routing/skill-rules.json`、`hooks/skill-suggest.py` | JSON 有效；sandbox 10 個案例全過 | 71f3db0 |
 | `local-plugins/loop-gate/**` | `py local-plugins/loop-gate/scripts/selftest/run.py` 全綠；版本號有升 | SETUP.md 的 selftest 規則 |
 | `local-plugins/**` 其他 plugin | plugin.json 與 marketplace.json 版本一致；CHANGELOG 有新段落 | quota-pacer 0.8.x |

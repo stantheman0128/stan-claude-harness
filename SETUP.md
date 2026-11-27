@@ -1,7 +1,7 @@
 # Stan Claude Harness — Setup 地圖
 
 > 這份索引是「我的 Claude setup 有哪些東西、放在哪」的權威答案。
-> 動過任何一塊就順手更新這裡。最後更新：2026-11-24（loop-gate 1.1.0、lenses、inspect_repo、autosync 加 gitleaks、月度回看、REVIEW.md）。
+> 動過任何一塊就順手更新這裡。最後更新：2026-11-28（tests\ 回歸測試；11-24：loop-gate 1.1.0、lenses、inspect_repo、autosync 加 gitleaks、月度回看、REVIEW.md）。
 
 ## 大原則：一個 repo
 
@@ -14,7 +14,7 @@
 | 東西 | 路徑 | 說明 |
 |---|---|---|
 | 全域指令 | `CLAUDE.md` | 工作流規則 v2.15：何時載 skill、subagent 派工、證據紀律、版本與 commit 慣例、humanizer、Projects 資料夾規矩 |
-| commit 前清單 | `REVIEW.md` | 改這個 repo 時照 diff 命中的項目查（hook、plugin、CLAUDE.md、settings 等 14 列）；一律讀 master 版：`git show master:REVIEW.md` |
+| commit 前清單 | `REVIEW.md` | 改這個 repo 時照 diff 命中的項目查（hook、plugin、CLAUDE.md、settings 等 15 列）；一律讀 master 版：`git show master:REVIEW.md` |
 | 設定 | `settings.json` | 權限、hooks 掛載、enabledPlugins、marketplace 指標（指向下面的 local-plugins） |
 | 狀態列 | `statusline.sh` | 自製 statusline（context%、effort 顯示） |
 | Hooks | `hooks\` | 17 支：skill 觸發系統 3 支＋規則檔、事件觸發 skill 提醒 1 支（event-skill-nudge.py：對外文字前提醒 humanizer、git 衝突時提醒 resolving-merge-conflicts）、守門 3 支（careful、mode、research）、session 中文名、ADHD 常駐、claude-mem 6 支、overlay 檢查 1 支（`overlays\`）、harness 自動同步 1 支（harness-autosync.py） |
@@ -27,6 +27,7 @@
 | **自製 plugin 市集** | `local-plugins\` | marketplace 名 `stan-local-plugins`：**burn-credits** 2.0.0（`/burn` 掃全專案找問題批量修，燒剩餘額度；原名 project-sweep）、**loop-gate** 1.1.1（Stop hook 機器驗證 gate，加上 e2e gate 觀察模式）、**quota-pacer** 0.8.5（額度感知節奏器，接近上限前收手寫交接） |
 | 工具腳本 | `scripts\` | `inspect_repo.py`：陌生 repo 開 session 前列出 hook、MCP、可疑指令行，只讀不執行，會跟 CLAUDE.md 的 `@import`、掃子資料夾的指令檔，碰到 symlink 或讀不完就判成掃描不完整（`py -I ~\.claude\scripts\inspect_repo.py <路徑>`）；`codex-style-audit.py`：統計 codex 輸出風格的中途與最終訊息；`Fix-ClaudeDesktopHives.ps1`：Claude Desktop 異常關閉後殘留 registry hive、開不起來時用 |
 | 固定情境測試 | `evals\harness-rules\` | 用 `claude -p` 在暫時 repo 測鐵則與 agent 定義：verifier 不准修、秘鑰檔只用 Glob、scout 帶 file:line、lenses 有無對照、中文沒有破折號。`python -B evals\harness-rules\run.py`，一次約 8 分鐘，輸出放 `%TEMP%\harness-eval\`，不進 repo |
+| 回歸測試 | `tests\` | inspect_repo、eval guard 與 JobTree、autosync gitleaks 第二層。fixture 和暫時 repo 都在執行時建到暫存資料夾，跑完就刪；指令見 REVIEW.md。參數換成舊版檔案的路徑，可以確認測試抓得到舊版的洞 |
 | **運維** | `ops\check-skills-update\` | skill 上游更新檢查（原 claude-setup / drift sweep）：排程 `CheckSkillsUpdate` 每週一 09:23，雙篩自動收錄、四硬閘門、備份回滾 |
 | 文件 | `docs\specs\`、`docs\plans\` | 設計 spec 與實作計畫（loop-gate、本次重構等） |
 
@@ -87,6 +88,6 @@
 - commit 前讀 `git show master:REVIEW.md`，查 diff 命中的項目；commit 訊息加一行 `Verified:` 寫怎麼驗的，沒驗寫 `none`。
 - 新加會擋動作的 hook 或閘門先開觀察模式，看過誤擋再改成真的擋（e2e gate、gitleaks 都是這樣上線）。
 - 在陌生 repo 開 session 前先跑 `py -I ~\.claude\scripts\inspect_repo.py <路徑>`。
-- 升級 gitleaks 後要重驗 autosync 的第二層：它把掃描目標指到空資料夾、用 `GIT_DIR` 讀 staged 內容，靠的是 gitleaks 8.30.1 的內部行為，新版改了會悄悄變成 0 筆。
+- 升級 gitleaks 後要重驗 autosync 的第二層：它把掃描目標指到空資料夾、用 `GIT_DIR` 讀 staged 內容，靠的是 gitleaks 8.30.1 的內部行為，新版改了會悄悄變成 0 筆。重驗就跑 `py -I ~\.claude\tests\test_autosync_gitleaks.py`。
 - humanizer 客製後記得 `git push backup main`。
 - 這份 SETUP.md 與 memory 索引（`MEMORY.md`）分工：這裡記「東西在哪」，memory 記「事情做到哪」。
