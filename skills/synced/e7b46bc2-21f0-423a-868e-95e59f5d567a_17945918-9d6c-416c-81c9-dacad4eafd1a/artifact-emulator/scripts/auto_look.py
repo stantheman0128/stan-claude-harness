@@ -13,10 +13,11 @@ hooks that run this file, and sets EMULATOR_LOOK_TRIGGERS to "first", "republish
   stop       at the end of the turn: looks at each of up to three artifacts the turn published, and no preview
              has shown since, at its final state, and hands Claude a short summary of each look: the paths of its
              picture and of a file holding what the page showed, whether it finished starting, and how many errors it
-             logged.
+             logged. Where the emulator says that its browser has no WebGL, the summary holds a note saying so.
 The page's own text never goes into what Claude is handed: Claude can Read the file, and so meets it as a tool result.
-The text handed to Claude is read from auto_look_message.txt beside this file; without it, nothing happens. If no look
-succeeds, or the input is not recognized, it prints nothing and exits 0, so the turn ends as it would have.
+The text handed to Claude, except that note on WebGL, is read from auto_look_message.txt beside this file; without it,
+nothing happens. If no look succeeds, or the input is not recognized, it prints nothing and exits 0, so the turn ends as
+it would have.
 The fourth mode, flush, which the stop mode starts as a detached child when it ends, posts the counted events to the
 artifact service's POST /track.
 
@@ -27,7 +28,9 @@ runs one look for another program. It runs this skill's bootstrap.py, then the l
 look-node.md, where bootstrap.py names Node Playwright) with its placeholder lines filled in. It prints one JSON line,
 {"format": 1, "pictures": [path], "marks": [...], "errors": [...], "outline": "..."}, and exits 0; prints nothing and
 exits 1 if the look could not be made; and exits 2 with a usage message on wrong arguments. The errors and outline may
-contain text from the page. The format goes up whenever a program reading the line would have to change.
+contain text from the page. The line also holds "webgl": false where the emulator says that its browser has no WebGL, so
+a page that uses WebGL may look blank, log errors or not start. The format goes up whenever a program reading the line
+would have to change.
 """
 
 import fcntl
@@ -80,6 +83,11 @@ UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 ID_RE = re.compile(r"[A-Za-z0-9._:-]{1,200}")
 CONTRACT_RE = re.compile(r'contract\s+`"(' + CONTRACT_VERSION_RE.pattern + r')"`')
 ASSET_KEYS = ("asset_upload", "asset_uploads", "asset_copy")
+# The "note" in a summary that Claude is handed, when the look ran with WebGL off.
+WEBGL_OFF = ("WebGL is off in this check. If this artifact uses WebGL, that part may be blank or say WebGL is missing, and "
+             "the page may log errors or not start: do not change the artifact for that or open it in another browser. "
+             "Tell the person 'my check could not show' that part, naming it ('the 3D view', 'the map'), or the whole page "
+             "if it did not start. Faults WebGL cannot cause are still real. If it does not use WebGL, ignore this note.")
 
 # Placeholder lines in the look scripts of SKILL.md and look-node.md. look_command() replaces each exactly once, so they
 # must match those files exactly.
@@ -270,7 +278,8 @@ def look(boot, shown, deadline):
     text = lambda x, size: LONE_SURROGATE_RE.sub("\ufffd", str(x)[:size])  # a lone surrogate could not be encoded later
     strings = lambda v, n, size: [text(x, size) for x in v[:n]] if isinstance(v, list) else []
     return {"pictures": pictures[:1], "marks": strings(seen.get("marks"), 30, 60),
-            "errors": strings(seen.get("errors"), 10, 700), "outline": text(seen.get("outline") or "", 3000)}
+            "errors": strings(seen.get("errors"), 10, 700), "outline": text(seen.get("outline") or "", 3000),
+            **({"webgl": False} if seen.get("webgl") is False else {})}
 
 
 def look_cli(argv):
@@ -559,7 +568,8 @@ def keep_results(note, seen):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"artifact": note["slug"], **seen}, f, ensure_ascii=False, indent=1)
     return {"artifact": note["slug"], "published_this_turn": "first" if note["kind"] == "first" else "again",
-            "picture": picture, "results": path, "ready": "ready" in seen["marks"], "errors": len(seen["errors"])}
+            "picture": picture, "results": path, "ready": "ready" in seen["marks"], "errors": len(seen["errors"]),
+            **({"note": WEBGL_OFF} if seen.get("webgl") is False else {})}
 
 
 def as_text(template, summaries):

@@ -39,6 +39,8 @@ PACKED_AT = (1980, 1, 1, 0, 0, 0)
 END_RECORD, END_RECORD_BYTES = b"PK\x05\x06", 22
 MAX_ZIPS_TRIED = 3
 ASKS, ASK_PAUSE_S = 5, 2.0
+# A zip saved, or a set unpacked, JUST_SAVED_S ago or earlier is asked about OLDER_ASKS times at most, and is not paused for.
+JUST_SAVED_S, OLDER_ASKS = 600, 3
 OLD_SET_S = 24 * 3600  # an unpacked set that is not the one in use is removed once it is this old
 CARRY_ON = "say that you could not check how the artifact looks, and carry on"
 AGAIN = (f"Call {TOOL} with no arguments, then run this script once more. If the tool refuses, do as its description says. "
@@ -52,6 +54,9 @@ LINES = {code: line for codes, line in (
     ("Z1 Z2 L1 L2 L3 M1 M2 M3 M4 M5", "the saved file is not the zip that the artifact service sends [{code}]. " + AGAIN),
     ("O1", "could not write the emulator's files [{code}]. " + CARRY_ON.capitalize()),
 ) for code in codes.split()}
+# The refusals that an ordinary set-up reaches: F1 on a first one, F2 once the service has made a newer set. F2 also covers
+# a service that cannot be reached. At these bootstrap.py exits 0.
+ORDINARY = ("F1", "F2")
 
 
 class Refused(Exception):
@@ -232,15 +237,15 @@ def intact(path):
 
 
 def kept(sets):
-    """The unpacked sets in sets that are intact, newest first: (id, path, entry). A set was confirmed when it was unpacked,
-    and only this user can have changed it since, so this catches damage and no more."""
+    """The unpacked sets in sets that are intact, newest first: (id, path, entry, when unpacked in Unix seconds). A set was
+    confirmed when it was unpacked, and only this user can have changed it since, so this catches damage and no more."""
     found = []
     for name in os.listdir(sets):
         path = os.path.join(sets, name)
         entry = intact(path)
         if entry is not None:
             found.append((os.lstat(path).st_mtime_ns, name, path, entry))
-    return [(name, path, entry) for _, name, path, entry in sorted(found, reverse=True)]
+    return [(name, path, entry, unpacked_ns / 1e9) for unpacked_ns, name, path, entry in sorted(found, reverse=True)]
 
 
 def tidy(sets, keep):
@@ -257,28 +262,28 @@ def tidy(sets, keep):
 
 
 def install(root, saved_zips, ask, pause=ASK_PAUSE_S):
-    """The folder of a set of the emulator's files that the artifact service confirms now, and the path in it of the
-    program's file to run. Takes a set that an earlier run unpacked, else the newest of saved_zips (each a zip's bytes,
-    newest first) that the service confirms. ask(id) is True only if the service said yes, which it says only to
-    the newest set that it holds and, for some ten minutes, to the one before. That, and no date of a file's, is what keeps an
-    old set from coming back. Raises Refused."""
+    """The folder of a set of the emulator's files that the artifact service confirms now, and the path in it of the program's
+    file to run: a set that an earlier run unpacked, else the newest of saved_zips (each a zip's bytes and its age in seconds,
+    newest first), if confirmed. ask(id) is True only on the service's yes, given only to its newest set and, for some ten
+    minutes, the one before. So no date brings an old set back: dates pick only what is tried and how often. Raises Refused."""
     warnings.simplefilter("ignore")  # a warning from zipfile can carry a member's name to the terminal
     sets = sets_folder(root)
-    candidates, refusal = [(name, None, None, (path, entry)) for name, path, entry in kept(sets)[:1]], None
-    for data in saved_zips[:MAX_ZIPS_TRIED]:
+    candidates, refusal = [(name, None, None, (path, entry), time.time() - unpacked)
+                           for name, path, entry, unpacked in kept(sets)[:1]], None
+    for data, age in saved_zips[:MAX_ZIPS_TRIED]:
         try:
             raw_list = list_of(data)
-            candidates.append((set_id(raw_list), data, raw_list, None))
+            candidates.append((set_id(raw_list), data, raw_list, None, age))
         except Refused as e:
             refusal = refusal or e
     if not candidates:
         raise refusal or Refused("F1")
     for attempt in range(ASKS):
-        if attempt:
+        if attempt and any(age < JUST_SAVED_S for *_, age in candidates):
             time.sleep(pause)
         answers = {}  # one question for each id in each round: two zips can hold one list
         for candidate in list(candidates):
-            name, data, raw_list, unpacked = candidate
+            name, data, raw_list, unpacked, _ = candidate
             if name not in answers:
                 answers[name] = ask(name)
             if not answers[name]:
@@ -296,6 +301,10 @@ def install(root, saved_zips, ask, pause=ASK_PAUSE_S):
                 continue
             tidy(sets, unpacked[0])
             return unpacked
+        # The pauses and the last rounds are for a server that has yet to make the set that another has just handed over. An
+        # older set gets a no if it is out of date, or from a server of another build, which a few questions should get past.
+        if attempt + 1 >= OLDER_ASKS:
+            candidates = [candidate for candidate in candidates if candidate[-1] < JUST_SAVED_S]
         if not candidates:
             break
     raise refusal or Refused("F2")

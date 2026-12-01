@@ -138,7 +138,9 @@ const CLICKABLE = new RegExp(String.raw`^(\s*- )'?((?:listbox|option|tablist|tab
       else if (outline) [outlineLeftOut, outline] = [Array.from(outline).length, ""];
       else shownMarks.pop();
     }
-    console.log(printed({ screenshots: shots, contentOrigin: ready.contentOrigin }));
+    // an absent field says nothing; only an exact false means off (see SKILL.md's Limits)
+    const noWebgl = ready.confinement?.webgl === false ? { webgl: false } : {};
+    console.log(printed({ screenshots: shots, contentOrigin: ready.contentOrigin, ...noWebgl }));
     console.log(fenced(report));
   } catch (e) { // a thrown string is this script's own message, printed as it is; anything else can quote the page: no token query, first 2,000 characters, fenced
     const text = bare(String(e?.stack ?? e)), rest = Array.from(text).length - 2000;

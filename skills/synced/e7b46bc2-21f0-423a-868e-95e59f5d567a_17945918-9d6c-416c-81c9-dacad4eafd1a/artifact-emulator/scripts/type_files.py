@@ -29,9 +29,11 @@ SAVED_NAME_RE = re.compile(r"mcp-claude-artifacts-blob-[0-9]{1,20}-[A-Za-z0-9]{1
 NOTE = "_emulator/type-files.json"
 NOTE_KEYS = ["bytes", "contract", "files", "leftOut", "v"]  # in sorted order
 CONTRACT_RE = re.compile(r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,5})")
+# The limits below are the artifact service's own, on the zip that it packs. To raise one, raise it here first: the
+# service must not send a zip that this script refuses.
 MAX_ZIP_BYTES = 8 * 1024 * 1024
-MAX_FILES = 64
-MAX_FOLDERS = 64  # counting every folder above each file
+MAX_FILES = 256
+MAX_FOLDERS = 256  # counting every folder above each file
 MAX_TOTAL_BYTES = 16 * 1024 * 1024
 MAX_NOTE_BYTES = 4096
 MAX_NAME_BYTES = 512

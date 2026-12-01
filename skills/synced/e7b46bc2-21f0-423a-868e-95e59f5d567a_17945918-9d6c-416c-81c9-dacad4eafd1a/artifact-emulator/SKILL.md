@@ -11,7 +11,8 @@ Optional: never hold a save or a publish for it, nor repeat it after every edit.
 If a step stops, tell the person in one clause that you could not check how it
 looks here, and carry on: do not check another way instead. One exception: when
 the person asked to see something, a plain local render of your own is fine,
-labelled as not the real viewer.
+labelled as not the real viewer. Not for a part that uses WebGL when the look
+says WebGL is off: see Limits.
 
 ## 1. Get the emulator (once per session; safe to run again)
 
@@ -215,7 +216,9 @@ try:
                 outline_left_out, outline = len(outline), ""
             else:
                 shown_marks.pop()
-        first = printed({"screenshots": shots, "contentOrigin": ready["contentOrigin"]})
+        confinement = ready.get("confinement")  # an absent field says nothing; only an exact false means off (see Limits)
+        no_webgl = {"webgl": False} if isinstance(confinement, dict) and confinement.get("webgl") is False else {}
+        first = printed({"screenshots": shots, "contentOrigin": ready["contentOrigin"], **no_webgl})
         sys.stdout.buffer.write(f"{first}\n{fenced(report)}\n".encode())  # as UTF-8, whatever the session's locale
 except Exception:  # a failure's text can quote the page: no token query, cut to its last 2,000 characters, fenced
     failed = bare(traceback.format_exc())
@@ -239,6 +242,8 @@ everything below applies to it unchanged.
 - An error that names an address under `contentOrigin` is the artifact's; the rest
   are the viewer's or, for a failed request to another site, this session's
   network (see Limits).
+- With `"webgl": false` in the first line of JSON, a page that uses WebGL can
+  lack a `ready` mark or log an error and still be fine: see Limits.
 - To look again after an edit, run the script again; it reads the files afresh.
 - A deck shows one slide at a time, scaled to fit, with a strip of thumbnails
   along the bottom; a canvas or a page with tabs may also show one part at a
@@ -271,6 +276,17 @@ everything below applies to it unchanged.
   `errors` about an outside host (Google Fonts, a script CDN) most likely means
   the session's network settings refused that host. That is the session, not
   the page: do not change the page because of it.
+- If the script's first line of JSON holds `"webgl": false`, WebGL is off in this
+  check, for every page. A page that uses WebGL (three.js, p5 in WEBGL mode, a 3D
+  or CAD view, a MapLibre map) then shows a blank canvas or its own "no WebGL"
+  message, or stops: an error at a WebGL call (`reading 'createShader'`), or no
+  `ready` mark. That is this check's limit, and the page can be fine for the
+  person: do not change the page for that, or render that part in another
+  browser, even if they asked to see it. Say "my check could not show" that
+  part, naming it ("the 3D view", "the map"), or the whole page if it stopped. A
+  fault WebGL cannot cause, such as a failed fetch of the page's own file, is
+  still the page's. If the page does not use WebGL, read the look as usual and
+  say nothing of this.
 - A Slides deck and a Design canvas have each been shown this way on real builds
   outside a cloud session. If one does not start, say you could not check, and
   carry on.

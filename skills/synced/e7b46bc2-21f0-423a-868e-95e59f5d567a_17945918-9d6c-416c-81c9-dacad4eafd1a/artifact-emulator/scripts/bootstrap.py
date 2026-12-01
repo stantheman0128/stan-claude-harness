@@ -90,6 +90,11 @@ class Stop(Exception):
     pass
 
 
+class Ask(Stop):
+    """A stop that an ordinary set-up reaches with nothing wrong: no answers or files saved yet, or files that are out of date.
+    The script then exits 0, because a chat can mark a command that exits with anything else as failed."""
+
+
 def module_beside(name):
     """The module in the file name.py beside this script. SKILL.md runs this script with python's -I, under which the
     script's own folder is not on sys.path, so a plain import would not find it."""
@@ -355,11 +360,12 @@ def unpack_saved_set(ctx, root):
     """The folder of the emulator's files that a tool saved and the artifact service confirms, unpacked under root, and
     the path in it of the program's file to run."""
     safe_root(root)
-    zips = [data for _, data in saved.saved_files(".zip", emulator_set.MAX_ZIP_BYTES, emulator_set.MAX_ZIPS_TRIED)]
+    zips = [(data, time.time() - written)
+            for _, data, written in saved.saved_files(".zip", emulator_set.MAX_ZIP_BYTES, emulator_set.MAX_ZIPS_TRIED)]
     try:
         return emulator_set.install(os.path.realpath(root), zips, lambda set_id: service_holds(set_id, ctx), ctx["pause"])
     except emulator_set.Refused as e:
-        raise Stop(str(e))
+        raise (Ask if e.code in emulator_set.ORDINARY else Stop)(str(e))
 
 
 def read_file_list(ctx, tmp):
@@ -638,7 +644,7 @@ def main():
         # The artifact service gives no answers to a user who may not have the emulator here, so a Claude that follows the
         # skill stops at this point. The file is not signed: this is no access check.
         if from_tools and answers is None:
-            raise Stop(saved.no_answers(code))
+            raise Ask(saved.no_answers(code))
         base, token_file, tools = preflight(from_tools)
         count_seconds(ROOT)
         ctx = {"base": base, "token_file": token_file, "pause": PAUSE_S, "curl": tools["curl"], "ca": tools["ca"],
@@ -656,7 +662,7 @@ def main():
         clear_seconds(ROOT)
     except (Stop, OSError) as e:
         say(f"artifact-emulator: stopped: {e}")
-        return 1
+        return 0 if isinstance(e, Ask) else 1
     except Exception as e:
         say(f"artifact-emulator: stopped: unexpected error ({type(e).__name__})")
         try:  # the details, for whoever debugs it, where only this user can read them

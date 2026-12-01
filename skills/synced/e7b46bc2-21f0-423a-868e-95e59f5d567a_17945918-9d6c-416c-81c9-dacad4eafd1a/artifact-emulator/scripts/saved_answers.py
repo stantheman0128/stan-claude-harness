@@ -67,10 +67,10 @@ def session_mark(folder):
 
 
 def saved_files(extension, max_bytes, most=MAX_SAVED_FILES_READ, refused=None):
-    """What the artifact service's tools saved under RESULTS with this extension, newest first: a list of pairs, the mark of
-    the session whose folder it lay in, and the file's bytes. Takes only regular files, never links, of 1 to max_bytes
-    bytes, the newest `most` of them, in folders that open_folder accepts. Changes nothing. Given a list as `refused`, adds
-    NO_RESULTS or FOLDER_REFUSED to it for each folder that open_folder did not accept."""
+    """What the artifact service's tools saved under RESULTS with this extension, newest first: triples of the mark of the
+    session whose folder it lay in, the file's bytes, and its modification time in Unix seconds, which its writer can set.
+    Takes only regular files, never links, of 1 to max_bytes bytes, the newest `most` of them, in folders that open_folder
+    accepts. Changes nothing. Given a list as `refused`, adds NO_RESULTS or FOLDER_REFUSED to it for each folder refused."""
     name_re, opened, listed, found = re.compile(SAVED_STEM + re.escape(extension)), {}, [], []
     refused = [] if refused is None else refused
     try:
@@ -93,7 +93,7 @@ def saved_files(extension, max_bytes, most=MAX_SAVED_FILES_READ, refused=None):
                     listed.append((st.st_mtime_ns, name, session))
             if folder is not None and len(listed) == before:  # only a folder with something to read stays open
                 os.close(opened.pop(session))
-        for _, name, session in sorted(listed, reverse=True)[:most]:
+        for written_ns, name, session in sorted(listed, reverse=True)[:most]:
             try:
                 # O_NONBLOCK: what was a regular file when listed may be a pipe by now, and opening one must not wait
                 with os.fdopen(os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=opened[session]), "rb") as f:
@@ -101,7 +101,7 @@ def saved_files(extension, max_bytes, most=MAX_SAVED_FILES_READ, refused=None):
             except OSError:
                 continue
             if 0 < len(data) <= max_bytes:
-                found.append((session_mark(session), data))
+                found.append((session_mark(session), data, written_ns / 1e9))
     except OSError:
         pass
     finally:
@@ -132,7 +132,7 @@ def take_answers():
     no_answers: of what was wrong with the files, the one that came nearest; with no files, why there were none."""
     now, refused = time.time(), []
     wrong = []
-    for mark, data in saved_files(".bin", MAX_ANSWERS_BYTES, refused=refused):
+    for mark, data, _ in saved_files(".bin", MAX_ANSWERS_BYTES, refused=refused):
         wrong.append(whats_wrong(data, mark, now))
         if not wrong[-1]:
             return data, ""
