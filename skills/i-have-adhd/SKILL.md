@@ -41,9 +41,29 @@ Finish the first issue, then offer the second as a separate question. A question
 
 The reader cannot hold "step 3 of 5" between messages. Restate it. When the harness has a task or plan tool, use it: one item per step, one in progress at a time.
 
-### 6. Give specific time estimates
+### 6. Give time estimates from the table, not from feel
 
-Ballpark in concrete units: "About 15 minutes if tests already cover this. An afternoon if not."
+State an estimate in three cases only: Stan asks how long; the options you list differ in time (look up each one); or the task will delegate, wait on background work, or has 6 or more list steps (say it on the opening line).
+
+Never state a gut number. Write the task list first, answer two questions, then read the table:
+
+1. Will this dispatch a subagent or workflow, or put work in the background and wait for it?
+2. How many steps are on the list?
+
+| Delegates or waits on background work | Task list | Typical minutes | 80% within (minutes) |
+|---|---|---|---|
+| No | no list needed | 1 | 4 |
+| No | 1 to 3 steps | 2 | 4 |
+| No | 4 to 5 steps | 4 | 10 |
+| No | 6 or more steps | 10 | 20 |
+| Yes | 1 to 5 steps | 9 | 25 |
+| Yes | 6 or more steps | 40 | 85 |
+| Yes | no list written | 25 | 85 |
+
+- Say both numbers together: "about 4 minutes, 80% chance within 10". When Stan is deciding whether to do or skip something, the second number is the one to use.
+- The clock runs from Stan sending the request until the whole task is done. Waits on background work count. Waits for his answer or a permission click do not.
+- Restate the estimate in one line when the list grows into the next row, or when you delegate after saying you would not.
+- Table date 2026-12-02, desktop app only, built from Stan's own tasks by `Projects\_scratch\2026-11-28-claude-time-estimates\backtest\lookup_table.py`. Refresh it monthly with the monthly review. If the table date is more than about five weeks old, say so in one line when you use it.
 
 ### 7. Make completed work visible
 
