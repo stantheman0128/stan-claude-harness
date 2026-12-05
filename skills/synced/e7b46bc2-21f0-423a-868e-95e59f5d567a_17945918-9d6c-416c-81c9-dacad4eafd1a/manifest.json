@@ -1,5 +1,5 @@
 {
-  "lastUpdated": 1796152899446,
+  "lastUpdated": 1796454287812,
   "skills": [
     {
       "skillId": "docs",
@@ -163,13 +163,6 @@
       "description": "Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work to avoid copyright violations.",
       "source": "anthropic-example",
       "updatedAt": "2026-09-14T19:41:01.576619Z"
-    },
-    {
-      "skillId": "artifact-emulator",
-      "name": "artifact-emulator",
-      "description": "See a page, slide deck or design canvas artifact you made, close to how a person will see it: open its files in the real artifact viewer inside this cloud session, then screenshot it and read its console errors with a short Python Playwright script. Use it when the person asks to see or check how it looks, or when the artifact type's own instructions tell you to check. Where a type's instructions say not to check unless asked, they win. Never a step before saving or publishing, nor a routine after every save. Not for web apps or pages that are not artifacts. Cloud sessions only (built for cloud Cowork): elsewhere its script stops with a one-line reason. Only you see the result.",
-      "source": "anthropic-example",
-      "updatedAt": "2026-11-30T21:00:27.475413Z"
     }
   ]
 }
