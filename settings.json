@@ -501,6 +501,7 @@
     }
   },
   "autoCompactWindow": 400000,
+  "precomputeCompactionEnabled": true,
   "pluginConfigs": {
     "gputw@gputw": {
       "options": {
