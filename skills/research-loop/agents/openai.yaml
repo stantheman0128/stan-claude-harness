@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research Loop"
+  short_description: "Test competing hypotheses and preserve verified results"
+  default_prompt: "Use $research-loop to test the claim below and report the strongest verified result."

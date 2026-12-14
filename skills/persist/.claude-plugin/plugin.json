@@ -1,0 +1,6 @@
+{
+  "name": "stan-persist",
+  "version": "1.0.1",
+  "author": {"name":"Stan's local tools"},
+  "description": "Start a native Claude Goal on explicit /persist requests and preserve an existing goal."
+}
