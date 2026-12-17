@@ -389,8 +389,10 @@ After creating your evaluation file, you can use the provided evaluation harness
 
    Or install manually:
    ```bash
-   pip install anthropic "mcp>=1.8.0,<2"
+   pip install anthropic "mcp>=2,<3"
    ```
+
+   The script uses `mcp` 2.x as a client and works with servers in any language. If the server under test is a Python project that pins `mcp<2`, install these in a separate virtual environment and pass the server's own interpreter to `-c`.
 
 2. **Set API Key**
 
