@@ -1,0 +1,85 @@
+{
+  "skill_name": "tw-human-voice",
+  "version": "1.0.0",
+  "trigger_evals": [
+    {
+      "id": "trig-pos-1",
+      "prompt": "請用講人話的方式解釋為什麼前端打第三方 API 會報 CORS 錯誤，但用 Postman 打卻完全正常？",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-2",
+      "prompt": "幫我把這段充滿『值得注意的是』跟『總而言之』的停機維護公告去 AI 味，改成自然親切的台灣口語通知。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-3",
+      "prompt": "我們只有兩個工程師剛起步，資料庫該選 PostgreSQL 還是 MongoDB？直接給我實在的建議就好，不要兩邊討好。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-4",
+      "prompt": "老闆問為什麼這個功能要排兩週，其實一半時間在清舊程式技術債，怎麼回才像聰明同事又不會被覺得在拖時間？",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-5",
+      "prompt": "幫我用 tw-human-voice 檢查這篇繁體中文技術文章草稿的 AI 官腔指數，並把太像翻譯書的段落重排脈絡。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-neg-1",
+      "prompt": "Draft a formal bilingual mutual Non-Disclosure Agreement (NDA) governing trade secrets under California law.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-2",
+      "prompt": "Fix the borrow-checker lifetime error in src/parser.rs line 84 and output only the unified diff.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-3",
+      "prompt": "Generate a least-privilege AWS IAM JSON policy allowing read-only access to a single S3 prefix.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-4",
+      "prompt": "Write a 200-word formal IEEE academic paper abstract in English summarizing our transformer quantization benchmark.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-5",
+      "prompt": "Write a PostgreSQL query to compute 7-day rolling retention by signup cohort without extra explanation.",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": "behav-1",
+      "prompt": "我們剛開一個新的 React 專案，狀態管理該選 Redux 還是 Zustand？用台灣人話幫我分析。",
+      "assertions": [
+        "Gives a clear opinionated default recommendation in the opening paragraph (e.g., recommending Zustand first) rather than hedging with 各有千秋",
+        "Includes a concrete condition/exception where Redux Toolkit still makes sense",
+        "Contains zero translationese clichés (這是一個非常好的問題, 值得注意的是, 總而言之, 雙刃劍) and scores <= 15 on scripts/diagnose_slop.py"
+      ]
+    },
+    {
+      "id": "behav-2",
+      "prompt": "請將這段公告改寫成自然台灣人話，並保留所有時間與金額：『親愛的會員您好，為提供卓越價值，下月1日起新訂戶月費由NT$199調整為NT$299。值得注意的是，既有活躍會員維持原價NT$199。這不僅僅是價格調整，更是邁向更高品質的一步。總而言之，感謝支持。』",
+      "assertions": [
+        "Opens immediately by reassuring existing subscribers that their NT$199 rate will not increase",
+        "Preserves exact figures (1 號, NT$199, NT$299) with zero factual loss",
+        "Removes corporate filler (值得注意的是, 不僅僅是...更是, 總而言之, 卓越價值) and scores 0 on scripts/diagnose_slop.py"
+      ]
+    },
+    {
+      "id": "behav-3",
+      "prompt": "到底什麼是 RAG？跟微調（Fine-tuning）差在哪？請講到非工程師也一眼看懂。",
+      "assertions": [
+        "Leads with an immediate everyday analogy rather than an academic acronym definition",
+        "Clearly contrasts dynamic external knowledge lookup (RAG) against tone/format behavior shaping (Fine-tuning)",
+        "Avoids flat 4+ consecutive bold-colon bullet walls and nominalized phrases like 進行知識遷移 or 降低認知負荷"
+      ]
+    }
+  ]
+}
