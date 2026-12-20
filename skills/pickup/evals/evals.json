@@ -1,0 +1,109 @@
+{
+  "skill_name": "pickup",
+  "version": "2.0.0",
+  "trigger_evals": [
+    {
+      "id": "trig-pos-1",
+      "prompt": "/pickup",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-2",
+      "prompt": "我剛剛切去別的視窗太久腦袋斷掉了，幫我 pickup 一下這個 session 我們到底在做什麼、前幾輪聊了什麼、現在停在哪？",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-3",
+      "prompt": "用 colorful 的互動 HTML 網頁讓我一眼看懂這個專案目前是怎麼做的、實驗結果怎麼解讀，不要丟一堆文字牆。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-4",
+      "prompt": "/pickup image 畫一張一圖看懂的資訊圖給我，幫我回想最近兩三組對話做了哪些進度。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-5",
+      "prompt": "Catch me up visually on this conversation after my pause — show the last 3 turns on a timeline, explain how we built it, and highlight what comes next.",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-6",
+      "prompt": "$pickup brief — quick recap of what this project is doing and how to read the benchmark numbers we just got.",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-7",
+      "prompt": "/pickup deep 把這個資工專題的四層架構、狀態機重播跟 walk-forward 收斂曲線做成有深度的互動視覺工作室，不要做得太簡單。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-neg-1",
+      "prompt": "請解釋一下 Python 的 async/await 跟 multithreading 差在哪裡？",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-2",
+      "prompt": "Fix the TypeError in src/api/client.ts line 118 and run the unit test suite.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-3",
+      "prompt": "Write a PostgreSQL query that calculates 30-day rolling churn grouped by signup month.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-4",
+      "prompt": "Run a formal security and dependency vulnerability audit on this pull request before merge.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-5",
+      "prompt": "Generate a compact AI-to-AI state handoff markdown file for a fresh headless worker instance.",
+      "should_trigger": false
+    },
+    {
+      "id": "trig-neg-6",
+      "prompt": "Implement a new React dark-mode toggle button inside the navbar component.",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": "behav-1",
+      "prompt": "我同時開了五個 session 腦袋斷掉了，幫我 /pickup 一下這個對話，不要給一堆文字。",
+      "assertions": [
+        "Selects Colorful Bento interactive HTML mode with the 4 memory-jogging beats (big picture, 2-4 turn clickable rewind timeline, animated how-it-works SVG diagram + result interpreter, current anchor + 2-3 next moves)",
+        "Omits corporate PM health badges, 4-bucket checklists (已驗證/完成/進行中/尚未做/卡點), and standalone dead-ends sections by default",
+        "Hides detailed turn context behind interactive click/drawer disclosure and passes scripts/audit_pickup_html.py with score >= 75"
+      ]
+    },
+    {
+      "id": "behav-2",
+      "prompt": "/pickup image 用生圖的方式畫一張能讓我一眼回想這個 session 的資訊圖。",
+      "assertions": [
+        "Chooses Lite Sketchnote for simple chats or Deep Technical Blueprint (ByteByteGo layered cutaway) for complex CS/engineering sessions",
+        "Keeps zero prose paragraphs inside the image and pairs it with a crisp chat caption decoding numbered pins, exact paths, numbers, and next moves",
+        "Gracefully falls back to a poster-style SVG/HTML graphic plus ready-to-paste image prompt when native image generation is unavailable"
+      ]
+    },
+    {
+      "id": "behav-3",
+      "prompt": "幫我 pickup 一下剛剛跑完的 benchmark，教我這些數字怎麼解讀，目前我們停在哪裡？",
+      "assertions": [
+        "Explains how to interpret outputs visually with charts/meters and callout cues (direction of better/worse, baseline comparison, key takeaway)",
+        "Grounds claims in verified session artifacts or logs without modifying project source files or auto-resuming implementation",
+        "Surfaces 2-3 concrete visual Next-Action choices at the end"
+      ]
+    },
+    {
+      "id": "behav-4",
+      "prompt": "幫我 /pickup 這個很深入的資工專題（含多層演算法管線、狀態機 bug 修復、walk-forward 基準測試跟公式模擬器），不要做成玩具版也不要丟文字牆。",
+      "assertions": [
+        "Auto-escalates to deep CS Visual Studio mode with a Lens/Tab switcher keeping high technical density free of scroll fatigue",
+        "Renders >=2 substantial visual figures including a layered SVG architecture blueprint (>=18 primitives, typed edge payloads, feedback loop, clickable module inspector) plus real quantitative plots and/or animated state-machine replay",
+        "Contains zero visible long prose paragraphs or 4-item bullet walls and passes scripts/audit_pickup_html.py --depth deep --min-score 80"
+      ]
+    }
+  ]
+}
