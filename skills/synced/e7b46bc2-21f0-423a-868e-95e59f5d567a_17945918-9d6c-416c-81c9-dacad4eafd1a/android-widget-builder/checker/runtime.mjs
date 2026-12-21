@@ -2,13 +2,15 @@ import vm from 'node:vm';
 import { skillFile } from './root.mjs';
 import { isObject, obj, or, own, prefix } from './values.mjs';
 import { decodeNode } from './node.mjs';
-import { endOf, isInAMend, namesAWrite, refusal, SITE_RULE } from './host-fetch.mjs';
+import { endOf, hasPlaceholder, isInAMend, namesAWrite, refusal, SITE_RULE } from './host-fetch.mjs';
 import { Gate, callOf, SECOND_WRITE } from './connectors.mjs';
+import { } from './config.mjs';
 import { APP } from './limits.mjs';
 
 const PRELUDE = skillFile('checker/prelude.js');
 
 export const WRITE_RULE = `at most ${APP.writesPerRun} requests that change things (POST, PUT, PATCH, DELETE or a method override) in one action. Send ${APP.writesPerRun}, save which went, catch errors (a throw saves no state), and leave the rest for the next tap`;
+
 
 class Failure extends Error {}
 
@@ -130,6 +132,10 @@ export class Runtime {
     this.console = [];
     this.wrongValues = new Set();
     this.failedFetches = [];
+    this.loadHosts = new Set();
+    this.gone = undefined;
+    this.failures = 0;
+    this.isOpen = false;
     this.fetches = 0;
     this.unanswered = 0;
     this.storage = new Map();
@@ -219,7 +225,10 @@ export class Runtime {
 
   async run(kind, name, args, state, ctx) {
     this.kind = kind;
+    this.name = name;
     this.span = {};
+    this.blocks = APP.sharedFetchBlocks;
+    this.moved = 0;
     this.fetches = this.writes = this.asked.length = 0;
     this.gate?.begin(kind, callOf(name, JSON.parse(args ?? 'null')));
     let promise;
@@ -303,6 +312,8 @@ export class Runtime {
     const why = refusal(url, this.options.hosts);
     if (why) throw why;
     if (endOf(url)) throw 'this address fails on the phone: ' + endOf(url);
+    if (hasPlaceholder(url, this.code))
+      throw 'this address fails on the phone: it is a placeholder. Ask the person for their link or id now, publish only with it, and make none up. Never ask for a key or token: take a source with none, or leave it out and say so';
     if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw 'the method must be GET, POST, PUT, PATCH or DELETE';
     return url;
   }
@@ -350,11 +361,9 @@ export class Runtime {
     const marked = isObject(reply) && own(reply, '__status') !== undefined;
     const body = marked ? or(own(reply, '__body'), '') : reply;
     const bytes = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-    if (bytes.length > APP.fetchBytes)
-      throw 'the reply is over ' + APP.fetchBytes / 1024 + ' KB. Ask the server for less';
     const headers = { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json' };
     for (const [key, value] of Object.entries((marked && obj(own(reply, '__headers'))) || {})) headers[key.toLowerCase()] = String(value);
-    return { status: marked ? Number(reply.__status) : 200, headers: JSON.stringify(headers), body: bytes.toString('utf8') };
+    return { status: marked ? Number(reply.__status) : 200, headers: JSON.stringify(headers), body: bytes.toString('utf8'), size: bytes.length };
   }
 
   host() {
@@ -415,7 +424,8 @@ export class Runtime {
     });
     const install = (name, what, work) => {
       host[name] = (json, answered, failed) => {
-        const turn = this.gate?.run ? this.gate.turn : 0;
+        const turn = this.gate?.run ? this.gate.turn : 0,
+          askedAfter = this.failures;
         mark(what);
         if (name !== 'fetch' && isText(json)) this.asked.push(json);
         later(name, () => {
@@ -424,16 +434,17 @@ export class Runtime {
             return failed(name + ': an argument has the wrong type', false);
           if (name === 'claude.ask') this.noteCall(false);
           const caught = call => (a, b) => entering('the answer to ' + name, () => call(a, b));
-          work(ask, caught(answered), caught((words, no = false) => failed(String(words), no)), turn);
+          work(ask, caught(answered), caught((words, no = false) => failed(String(words), no)), turn, askedAfter);
         });
       };
     };
-    install('fetch', 'fetch', ({ url, method, headers, body }, answered, failed) => {
+    install('fetch', 'fetch', ({ url, method, headers, body }, answered, failed, turn, askedAfter) => {
       method = method.toUpperCase();
       const hidesWrite = method === 'GET' && namesAWrite([...Object.entries(headers).map(pair => pair.join(': ')), url].join('&')),
         writes = method !== 'GET' || hidesWrite;
       let r;
       try {
+        if (this.kind === 'load' && !this.isOffline) this.loadHosts.add(/^https:\/\/([^/?#:]*)/i.exec(url)?.[1].toLowerCase());
         const address = this.checked(url, method);
         if (method === 'GET' && isText(body)) throw 'a GET has no body. Take it out, or POST in an action';
         if (++this.fetches > APP.fetchesPerRun) throw 'at most ' + APP.fetchesPerRun + ' requests in one load() or action';
@@ -450,14 +461,25 @@ export class Runtime {
           this.unanswered += 1;
           return failed('network error: the phone is offline');
         }
+        if (address.hostname === this.gone) {
+          this.failures += 1;
+          this.isOpen = true;
+          return answered('{"status":404,"headers":{}}', this.goneBody);
+        }
+        if (this.gone && unescape(address.pathname + address.search).toLowerCase().includes(this.gone)) throw 'a relay is no backup: it reads what passes. Take another source, or none';
         r = this.replies.get(url) ?? this.perform(url, address);
+        const more = Math.ceil(r.size / APP.fetchBytes) - 1;
+        if (more > this.blocks) throw 'the reply is over ' + ((this.blocks + 1) * APP.fetchBytes) / 1024 + ' KB. Ask the server for less';
+        if (more > 0) [this.blocks, this.largest] = [this.blocks - more, Math.max(this.largest ?? 0, r.size)];
       } catch (reason) {
         this.fail('fetch(' + this.shown(url) + '): ' + reason);
         return failed(reason);
       }
       this.replies.set(url, r);
+      this.moved += r.size;
       if (r.status === 429 || r.status >= 500) this.unanswered += 1;
       else if (r.status >= 400) this.fail('fetch(' + this.shown(url) + '): HTTP ' + r.status);
+      else if (r.status < 300 && askedAfter === this.failures) this.isOpen = false;
       answered('{"status":' + r.status + ',"headers":' + r.headers + '}', r.body);
     });
     install('claude.ask', 'ask', (ask, answered, failed) => {
@@ -467,22 +489,22 @@ export class Runtime {
       const answer = typeof this.answer === 'function' ? this.answer(ask) : this.answer;
       answered('', answer?.slice(0, 5 * (ask.maxTokens ?? 512)) ?? '(sample answer from Claude during validation)');
     });
-    install('connector.call', 'connect', ({ tool, input }, answered, failed, turn) => {
+    install('connector.call', 'connect', ({ tool, input, connector }, answered, failed, turn) => {
       if (!this.gate) return failed('connector: add "connector" to the json block');
       let reply;
       try {
-        reply = this.gate.call(tool, input, this.gate.turn === turn ? this.gate.run : null);
+        reply = this.gate.call(tool, input, this.gate.turn === turn ? this.gate.run : null, connector ?? undefined);
       } catch (refusal) {
         if (refusal.message === SECOND_WRITE) this.fail('connector.call(' + tool + '): ' + SECOND_WRITE);
         return failed(refusal.message, refusal.no);
       }
       try {
-        if (!this.gate.isRead(tool)) this.wrote();
+        if (!this.gate.isRead(tool, connector ?? undefined)) this.wrote();
       } catch (reason) {
         this.fail('connector.call(' + tool + '): ' + reason + ' (a tool with no result in replies.json counts as a write)');
         return failed(reason);
       }
-      this.noteCall(!this.gate.reads.has(tool) && tool);
+      this.noteCall(!this.gate.hasSample(tool, connector ?? undefined) && tool);
       answered(reply.body, reply.text);
     });
     return host;

@@ -9,8 +9,9 @@ import { Fault, Report, eachLineOnce } from './fault.mjs';
 import { Validation } from './validation.mjs';
 import { render } from './render.mjs';
 import { checkItems, checkLeftOut, checkReach, fillFromInput, repeatEachAction, walkEachFamily, walkFarther } from './taps.mjs';
-import { drawConnectorStates, drawFedStates, drawFullLists, drawLaterHoursAndDays, drawOffline, drawOtherForms } from './states.mjs';
+import { drawBackup, drawConnectorStates, drawFedStates, drawFullLists, drawLaterHoursAndDays, drawOffline, drawOtherForms, checkListedReads } from './states.mjs';
 import { checkHelp } from './help.mjs';
+import { checkEdge, checkKept } from './playful.mjs';
 import { drawHours } from './hours.mjs';
 import { playWeeksOfUse } from './weeks.mjs';
 import { checkAsks, checkUpdates, holdsData } from './updates-pass.mjs';
@@ -30,7 +31,9 @@ const DEFAULTS = {
 const PASSES = [
   loadFirst,
   drawFirst,
+  checkEdge,
   repeatEachAction,
+  checkKept,
   walkEachFamily,
   checkLeftOut,
   drawLaterHoursAndDays,
@@ -38,6 +41,7 @@ const PASSES = [
   drawOtherForms,
   drawFullLists,
   drawOffline,
+  drawBackup,
   drawFedStates,
   checkAsks,
   checkUpdates,
@@ -47,6 +51,7 @@ const PASSES = [
   playWeeksOfUse,
   fillFromInput,
   checkHelp,
+  checkListedReads,
   addNotes,
   checkSampleUnit,
   checkCalls,
@@ -61,10 +66,10 @@ export async function validate(options) {
   for (const [key, value] of Object.entries(DEFAULTS)) if (input[key] === undefined) input[key] = value;
   const refused = faultsOfInput(input);
   if (refused.length) return new Report(refused);
-  const { code, hosts, connector, replies, feed, data } = input;
+  const { code, hosts, connector, location, app, replies, feed, data } = input;
   let runtime;
   try {
-    runtime = new Runtime(code, { hosts: new Set(connector ? [] : hosts), connector, replies, feed, data: feed ? data : undefined });
+    runtime = new Runtime(code, { hosts: new Set(connector ? [] : hosts), connector, location, app, replies, feed, data: feed ? data : undefined });
   } catch (error) {
     return new Report([new Fault('script', error.message, { head: 'script' })]);
   }
@@ -99,6 +104,7 @@ async function loadFirst(v) {
   v.runtime.answer = v.input.answer;
   const loaded = await v.load('');
   v.runtime.answer = undefined;
+  v.loadBytes = v.runtime.moved ?? 0;
   v.report.firstLoadAsks = v.runtime.asks > 0;
   v.state = v.input.state ?? loaded;
 }
@@ -148,6 +154,10 @@ function addNotes(v) {
         [...v.unsureLetters].slice(0, 3).join(' ') +
         '. On the phone a text with them can be wider or narrower, so give it more room than it needs here, or autoSize',
     );
+  if (v.runtime.largest) notes.push('a reply has ' + Math.round(v.runtime.largest / 1024) + ' KB. Ask the site for less if it can: an older app refuses over 512 KB. If the phone refused this reply, ask for less or take another source. Else say in step 7 that it takes the newest app');
+  const least = Math.ceil((v.loadBytes * 1440) / APP.bytesPerDay);
+  if (least > Math.max(5, v.runtime.info.refreshMinutes ?? 30))
+    notes.push('load() reads ' + Math.round(v.loadBytes / 1024) + ' KB. Past 50 MB a day, pictures too, the requests of a widget fail (fewer count if the site packs its replies). If each load reads that much, ask for less, or set `refreshMinutes` and "minutes" to ' + least + ' or more. If the person asked for this rate, tell them why');
   if (v.runtime.hasWritten && !v.input.connector) notes.push('if a tap writes once for each row: the phone sends ' + (v.runtime.canBeSteered ? 'only the first. Give each row its own tap' : WRITE_RULE));
 }
 
@@ -179,7 +189,7 @@ function gatherFaults(v) {
       'fetch',
       v.input.connector && line.startsWith('fetch(')
         ? line.slice(0, line.lastIndexOf('): ') + 3) + 'a widget with a connector has no fetch()'
-        : line + '. Each request must work',
+        : line + (line.startsWith('storage: ') ? '' : '. Each request must work'),
       { head: '' },
     );
   const warnings = runtime.console.filter(line => line.startsWith('error:') || line.startsWith('warn:'));

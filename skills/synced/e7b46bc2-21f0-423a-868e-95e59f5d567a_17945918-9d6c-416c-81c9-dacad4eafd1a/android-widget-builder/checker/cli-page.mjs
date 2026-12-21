@@ -11,7 +11,7 @@ import { icons } from './fonts.mjs';
 import { TYPES } from './config.mjs';
 import { lettersHash, printOf, saysNone } from './review.mjs';
 
-export async function writePage(argv, folder, { input, replies }) {
+export async function writePage(argv, folder, { input, replies, shown: drawnFrom = replies }) {
   const counts = !argv.includes('--no-rounds'),
     store = new Rounds(folder, counts),
     rounds = store.onFile,
@@ -72,10 +72,10 @@ export async function writePage(argv, folder, { input, replies }) {
   let hides = replies !== undefined || input.dataFile !== undefined;
   const answerFile = path.join(folder, 'answer.txt'),
     answer = !hides && fs.statSync(answerFile, { throwIfNoEntry: false })?.isFile() && fs.readFileSync(answerFile, 'utf8').trim();
-  let drawn = await picturesOf(input, replies, hides, answer || FILLER);
+  let drawn = drawnFrom === null ? {} : await picturesOf(input, drawnFrom, hides, answer || FILLER);
   if (!hides && drawn.asks && (!answer || drawn.fault)) {
     console.log('note: the pictures hide the answer of Claude' + (answer ? ', since answer.txt gives ' + quote(drawn.fault.line, 120) : '') + '. Before you publish: ' + ANSWER_HELP + ' Change no other file, and run --page again, 1 time.');
-    drawn = await picturesOf(input, replies, (hides = true), FILLER);
+    drawn = await picturesOf(input, drawnFrom, (hides = true), FILLER);
   }
   const shown = [String(input.name ?? ''), drawn.pictures ?? [], hides ? input.code : undefined];
   if (drawn.asks && !hides) {
@@ -90,6 +90,7 @@ export async function writePage(argv, folder, { input, replies }) {
     rows.filter(row => row.kind !== 'routine'),
   );
   store.keep({ sentFor: [], refusals: 0, paged: print });
+  fs.rmSync(path.join(folder, 'before.js'), { force: true });
   console.log(
     'Wrote ' +
       file +
@@ -111,7 +112,7 @@ export async function writePage(argv, folder, { input, replies }) {
             : '') +
           'Then step 7. ' +
           said +
-          '\nOnly for a widget that the person already has: if this change adds a host or a tool, drops the feed, `input` or (with none of these and no connector) the last host, or adds or drops the connector or `claude.ask`, all saved values reset, so tell the person. If its old or new version has hosts, a connector, `claude.ask` or a feed, add the line: "- **Note:** if its card shows Allow or Update, the old version stays until you tap it." If the SKILL.md of its artifact names another skill, add the line: "- **Note:** if your phone no longer has it, ask for a new one." If they ask later for updates on a schedule, run `--updates` first: make a scheduled task for a widget only from what `--routine` prints.\n' +
+          '\nOnly for a widget that the person already has: if this change adds a host or a tool, drops the feed, `input` or (with none of these and no connector) the last host, or adds or drops the connector or `claude.ask`, all saved values reset, so tell the person. If its old or new version has hosts, a connector, `claude.ask` or a feed, add the line: "- **Note:** if it shows Allow or Update, the old version stays until you tap it." If the SKILL.md of its artifact names another skill, add the line: "- **Note:** if your phone no longer has it, ask for a new one." If they ask later for updates on a schedule, run `--updates` first: make a scheduled task for a widget only from what `--routine` prints.\n' +
           howToPublish(input.feed === true)),
   );
   if (store.failure) console.log('note: ' + store.failure);
