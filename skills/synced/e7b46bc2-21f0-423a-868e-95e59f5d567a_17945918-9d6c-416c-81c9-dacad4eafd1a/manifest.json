@@ -1,5 +1,5 @@
 {
-  "lastUpdated": 1797901044858,
+  "lastUpdated": 1797902440114,
   "skills": [
     {
       "skillId": "docs",
@@ -72,15 +72,6 @@
       "updatedAt": "2026-12-14T16:00:20.290207Z"
     },
     {
-      "skillId": "skill_012cD34uzVGDzcgi7F3dJDY8",
-      "name": "addin-dd-list",
-      "description": "Fill in one row of Addin Ventures' DD tracking sheet, output as a review table plus per-field code blocks for one-click copy into Google Sheets. Use this skill whenever Stan mentions adding a company to the DD list, deal tracker, deal pipeline, investment tracking sheet, or needs to log a new deal. Also trigger on phrases like \"DD list 加一筆\", \"加到追蹤表\", \"填這間公司到表格\", \"整理成 DD 表格\", or when Stan provides a company (name, URL, deck, or notes from a colleague) in the context of pipeline tracking — even if he doesn't explicitly say \"DD list\".",
-      "source": "plugin",
-      "updatedAt": "2026-04-22T01:33:16.617979Z",
-      "backingPluginId": "plugin_01Pq2kso2DQm5bX4rPLeiTxB",
-      "isOwn": true
-    },
-    {
       "skillId": "skill-creator",
       "name": "skill-creator",
       "description": "Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or optimize a skill's description for better triggering accuracy.",
@@ -93,15 +84,6 @@
       "description": "A set of resources to help me write all kinds of internal communications, using the formats that my company likes to use. Claude should use this skill whenever asked to write some sort of internal communications (status reports, leadership updates, 3P updates, company newsletters, FAQs, incident reports, project updates, etc.).",
       "source": "anthropic-example",
       "updatedAt": "2026-09-14T19:41:01.586209Z"
-    },
-    {
-      "skillId": "skill_01KH5r9m2hBAqbtBdK6VC8cf",
-      "name": "yamato-qlist",
-      "description": "Draft, refine, review, or generate a first version of a VC due-diligence Q list (DD question list / questionnaire) for a startup CDIB Capital is evaluating, in the house style benchmarked on Stan's senior colleague Yamato (a.k.a. Cherith). Use this whenever Stan needs questions to send a target company — whether he says \"write a Q list\", \"幫我寫個初版 Q list\", \"DD 問題清單\", \"幫我整理問題給對方\", \"modify / review my Q list\", \"write Q list 大和風格\", gives a company name / deck / colleague notes and asks what to ask, or asks which angles he is missing. It carries a question bank distilled from past deals (圖靈, Jitera, JTCG, Moldintel) in references/question-bank.md — consult it for concrete, battle-tested phrasings to adapt. Prefer this skill for any q-list work even when Stan doesn't say the exact words \"Q list\".",
-      "source": "plugin",
-      "updatedAt": "2026-06-01T04:31:54.177038Z",
-      "backingPluginId": "plugin_012UAppDfcdECgH58BV4rV5M",
-      "isOwn": true
     },
     {
       "skillId": "theme-factory",
@@ -165,15 +147,6 @@
       "description": "Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work to avoid copyright violations.",
       "source": "anthropic-example",
       "updatedAt": "2026-09-14T19:41:01.576619Z"
-    },
-    {
-      "skillId": "skill_01PRDELJdwffT3qY2cJ2Qc8U",
-      "name": "my-writing-style",
-      "description": "The user's personal writing style profile. Use when drafting or editing prose for the user so the output matches how they write.",
-      "source": "plugin",
-      "updatedAt": "2026-12-13T14:39:45.758958Z",
-      "backingPluginId": "plugin_01D6yxjEGAX4h183zyfxNStN",
-      "isOwn": true
     },
     {
       "skillId": "iphone-widget-builder",
