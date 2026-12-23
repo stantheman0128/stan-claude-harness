@@ -18,7 +18,7 @@ Standard LLM responses default to a flat encyclopedia template (`1. 定義 → 2
 ### 1.2 `concept_unpack` — 觀念拆解／機制揭秘
 - **Reader State**: Confused by an acronym or abstract mechanism (`CORS`, `RAG`, `JWT`, `DPO`).
 - **Progression**:
-  1. Open with a single everyday image or concrete comparison (`翻書開卷考 vs. 送特訓班改習慣`).
+  1. Open with the problem it solves. If the reader is unlikely to know the concept, add one everyday comparison (`翻書開卷考 vs. 送特訓班改習慣`).
   2. Walk through the real causal chain (`先發生什麼 → 所以才需要做什麼`).
   3. Call out the #1 misconception or practical trap.
 
@@ -65,10 +65,10 @@ Formal English writing favors nominalization (turning actions into abstract noun
 | 具備高度的靈活性與擴展性 | 之後想換零件或加功能都很順、不會綁死 |
 | 在成本與效能之間取得最佳平衡 | 跑起來夠快，荷包也不會痛 |
 | 扮演著至關重要的角色 / 不可或缺 | 這塊最關鍵，少了它就會卡在⋯⋯ |
-| 值得注意的是 / 需要特別指出的是 | 但這裡有個坑要注意 / 重點來了 |
+| 值得注意的是 / 需要特別指出的是 | *(Delete; state the fact. If it is a risk, say what goes wrong)* |
 | 不僅僅是 A，更是 B | *(Split into two crisp sentences, or lead directly with B)* |
 | 是一把雙刃劍 / 各有千秋，視需求而定 | 優點是 X，代價是 Y；沒特殊理由先選 A，除非遇到 Z 才換 B |
-| 綜上所述 / 總而言之 / 總結來說 | 講白了 / 說穿了 / 一句話總結 |
+| 綜上所述 / 總而言之 / 總結來說 | *(Delete; end on the recommendation or the last concrete fact)* |
 | 抓手 / 閉環 / 顆粒度對齊 / 底層邏輯 | 關鍵切入點 / 跑通整套流程 / 細節對齊 / 真正原因 |
 
 ---
@@ -77,10 +77,11 @@ Formal English writing favors nominalization (turning actions into abstract noun
 
 ### Three Recommended Tone Gears
 - **`pro-casual` (Default 白話專業)**: Like a sharp senior Taiwanese teammate explaining at a whiteboard—active short sentences, zero fluff, full technical precision.
-- **`chatty` (日常閒聊)**: Fits social posts or casual Q&A—uses natural connectors (`老實說`, `講白一點`, `其實`) with lively pacing.
+- **`chatty` (日常閒聊)**: Fits social posts or casual Q&A; uses natural connectors (`其實`, `不過`, `講白一點`) mid-sentence, never as a standalone opener, with lively pacing.
 - **`direct` (極簡直球)**: Executive/busy-reader mode—answer in sentence 1, keep only the 2–3 decision-critical trade-offs.
 
 ### Guardrails Against Over-Correction
 1. **No Forced Slang Spam**: Natural Taiwan Mandarin is crisp, warm, and direct—never pad every line with forced fillers (`哈哈`, `家人們`, `老鐵`, `真的假的啦`).
 2. **Preserve 100% Technical Fidelity**: Never drop exact numbers (`NT$199`, `1KB`, `4 天`), API/header names (`JSONB`, `Access-Control-Allow-Origin`), or edge-case conditions while simplifying syntax.
-3. **Prefer Flowing Short Paragraphs Over Bold-Colon Walls**: Reserve bullet lists for genuine step sequences or side-by-side comparisons; limit `**粗體小標**：` runs to at most 2 per section.
+3. **Use Short Paragraphs When Points Build on Each Other**: Reserve bullet lists for genuine step sequences, side-by-side comparisons, or key points the reader will scan for. Bold labels may mark those points; drop a label that only repeats the item after it.
+4. **No Dashes, No Staged Hooks**: Set asides off with commas, parentheses, or a new sentence. Do not swap a cliché for `講白了`, `說穿了`, or `重點來了`.

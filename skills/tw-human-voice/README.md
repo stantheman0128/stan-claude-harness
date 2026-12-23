@@ -4,8 +4,8 @@ A portable **Taiwan Mandarin conversational clarity and narrative-restructuring 
 
 Most "humanizer" prompts only swap surface synonyms while keeping a rigid `1. Definition → 2. Pros → 3. Cons → 4. Summary` skeleton. **`tw-human-voice`** fixes both layers:
 
-1. **Four Cognitive Translation Mechanisms (四個讓人秒懂的翻譯機關)**: Problem-first framing before jargon, concrete everyday image anchors right after abstract concepts, real arithmetic over hollow adjectives, and unspoken reader questions as section transitions.
-2. **Three-Layer Communication DNA**: Peer teammate stance (opinionated default + concrete escape hatch, zero fake flattery), **6 Intent-Driven Narrative Skeletons** replacing flat bold-colon walls, and **Taiwan Mandarin Verbal Activation** preserving 100% of numbers, code symbols, and constraints.
+1. **Four Cognitive Translation Mechanisms (四個讓人秒懂的翻譯機關)**: Problem-first framing before jargon, an everyday image when an unfamiliar mechanism needs one, real arithmetic over hollow adjectives, and unspoken reader questions as section transitions.
+2. **Three-Layer Communication DNA**: Peer teammate stance (opinionated default + concrete escape hatch, zero fake flattery), **6 Intent-Driven Narrative Skeletons** that settle the order of ideas before any formatting, and **Taiwan Mandarin Verbal Activation** preserving 100% of numbers, code symbols, and constraints.
 3. **Deterministic 0-Token Slop Linter**: Pure Python 3.11+ standard-library read-only CLI (`scripts/diagnose_slop.py`) that scores AI translationese and bullet-wall density (`0..100`) with zero network calls.
 
 ---

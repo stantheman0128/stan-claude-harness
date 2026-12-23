@@ -2,7 +2,7 @@
 
 Pure Python 3.11+ standard library, zero network calls, zero file writes.
 Inspects a Traditional Chinese draft and emits a 0..100 slop score plus concrete
-replacement hints for translationese clichés and robotic bold-colon lists.
+replacement hints for translationese clichés and bullet-heavy drafts.
 """
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ SLOP_PATTERNS: list[dict[str, str]] = [
     {
         "pattern": r"總而言之|綜上所述|總結來說|總的來說",
         "reason": "公文式結尾連接詞",
-        "fix": "直接講最後建議，或用『講白了』、『一句話』帶過",
+        "fix": "刪掉，直接講最後的建議或最後一個具體事實",
     },
     {
         "pattern": r"值得注意的是|需要特別指出的是|不可忽視的是",
         "reason": "英文 Notably / It is worth noting 翻譯腔",
-        "fix": "改成『但有個坑要注意』、『重點來了』或直接講事實",
+        "fix": "刪掉，直接講那個事實；如果是風險，就說會出什麼事",
     },
     {
         "pattern": r"不僅僅是.{1,30}更是|不僅是.{1,30}而且是",
@@ -83,16 +83,8 @@ def diagnose_text(text: str) -> dict[str, object]:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     total_lines = max(len(lines), 1)
 
+    # Informational only: bold labels that mark key points are fine and add no score.
     bold_colon_count = len(BOLD_COLON_RE.findall(text))
-    if bold_colon_count >= 3:
-        score += min(bold_colon_count * 7, 28)
-        issues.append(
-            {
-                "matched_text": f"連續出現 {bold_colon_count} 次『**粗體小標**：』句型",
-                "reason": "典型 AI 簡報條列強迫症，缺乏段落間的因果推進",
-                "fix": "把能串成因果邏輯的點寫成連貫短段落，只留真正需要對比的項目用列點",
-            }
-        )
 
     bullet_lines = sum(1 for ln in lines if BULLET_LINE_RE.match(ln))
     bullet_density = bullet_lines / total_lines

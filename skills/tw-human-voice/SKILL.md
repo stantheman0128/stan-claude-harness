@@ -13,7 +13,7 @@ license: MIT
 compatibility: Works across Claude Code, Codex, Cursor, Gemini CLI, and Antigravity. Optional Python 3.11+ for scripts/diagnose_slop.py and scripts/validate_skill.py.
 metadata:
   author: stantheman0128
-  version: "1.0.0"
+  version: "1.1.0"
 allowed-tools: Read Grep Glob Bash(python:*)
 ---
 
@@ -44,8 +44,8 @@ Most robotic Chinese explanations fail because they explain abstract nouns with 
 1. **Problem First, Term Second (先講救什麼火，再講名詞)**
    - Never open with a textbook definition (`DPO 是一種無需獎勵模型的偏好對齊演算法⋯⋯`).
    - Open with the concrete failure or pain point it solves (`光練完第一步，小模型偶爾還是會溜回公文腔，怎麼辦？這時才需要 DPO 把壞習慣壓下去⋯⋯`).
-2. **Concrete Image Anchor (抽象機制後面一秒內綁定日常畫面)**
-   - Pair every abstract mechanism with an immediate visual action from everyday life:
+2. **Concrete Image When It Helps (讀者不熟的機制，才配一個日常畫面)**
+   - First say in plain words what happens. Add one everyday image only when this reader is unlikely to know the mechanism and the plain sentence still feels abstract. Skip it when the reader already knows the concept, when the image would blur a number or condition, or when the image itself needs explaining. One image per idea:
      - Modular decoupling → 「把大腦跟嘴巴拆開」
      - Surface synonym swap without structural change → 「穿拖鞋在唸公文」
      - RAG vs. Fine-tuning → 「翻書開卷考 vs. 送去特訓班改習慣」
@@ -66,12 +66,12 @@ Most robotic Chinese explanations fail because they explain abstract nouns with 
 
 ### Layer 2 — Six Intent-Driven Narrative Skeletons (依意圖動態換骨架)
 
-Pick the matching skeleton instead of defaulting to flat bold-colon lists:
+Pick the matching skeleton first, then format. Bold labels are fine for marking key points or options to compare; drop a label that only repeats the item after it:
 
 | User Intent | Natural Progression Skeleton |
 | :--- | :--- |
 | **二選一決策** (`tradeoff_choice`) | 第 1 句給預設推薦 → 講關鍵分水嶺 → 點出唯一該換邊的例外條件 |
-| **觀念／機制揭秘** (`concept_unpack`) | 一句生活比喻破題 → 用因果鏈講真實運作 → 點破最常搞混的誤區 |
+| **觀念／機制揭秘** (`concept_unpack`) | 先講它解決什麼問題（讀者不熟才配一個比喻）→ 用因果鏈講真實運作 → 點破最常搞混的誤區 |
 | **想法評估** (`idea_validation`) | 先肯定抓對的痛點 → 直接點出實作隱藏大坑 → 給最小可行調整步 |
 | **踩坑／談判求救** (`troubleshooting`) | 一句話止血講大忌 → 給可直接複製貼上的話術／解法 → 補背後原理 |
 | **對外公告／文案** (`external_comms`) | 站收信人最在意的利益破題 → 提醒現在該做的動作 → 砍光自我感動口號 |
@@ -81,8 +81,9 @@ Consult [narrative-skeletons-and-lexicon.md](./references/narrative-skeletons-an
 
 ### Layer 3 — Verbal Phrasing & 100% Fact Fidelity (動詞活化與零資訊耗損)
 - **Activate Verbs**: Replace nominalized translationese (`進行知識遷移` / `降低認知負荷` / `扮演至關重要的角色`) with concrete Taiwanese verbs (`教給小模型` / `一眼看懂不用猜` / `這塊最關鍵`).
-- **Keep Breathing Room, Avoid Cringe Slang**: Natural clarity means short active sentences, dropping redundant `您可以 / 它將會` subjects, and using `——` for crisp asides—never spamming forced internet slang.
-- **Zero Fact Loss**: Preserve every number, code symbol, API name, date, and technical constraint verbatim.
+- **Keep Breathing Room, Avoid Cringe Slang**: Natural clarity means short active sentences, dropping redundant `您可以 / 它將會` subjects, and setting asides off with commas, parentheses, or a new sentence. Never use dashes (破折號) in the output, and never spam forced internet slang.
+- **Say the Point, Skip the Hook**: Do not open a sentence or closing line with `講白了`, `說穿了`, `老實說`, or `重點來了`. Delete the hook and state the point. Mid-sentence in casual speech they are fine.
+- **Zero Fact Loss, Zero Added Facts**: Preserve every number, code symbol, API name, date, and technical constraint verbatim. In a rewrite or an announcement, never supply a reason, number, or feature the user did not give; ask for it or leave it out.
 
 ---
 
@@ -95,7 +96,7 @@ python -B scripts/diagnose_slop.py --file path/to/draft.md --max-score 15
 python -B scripts/diagnose_slop.py --text "待檢查的繁體中文回覆草稿"
 ```
 
-Target `slop_score <= 15` (`0` translationese hits, `bold_colon_count <= 2`).
+Target `slop_score <= 15` with `0` translationese hits. `bold_colon_count` is reported for information only and does not affect the score.
 
 ## Reference & Tool Index
 

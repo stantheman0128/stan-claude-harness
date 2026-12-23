@@ -1,6 +1,6 @@
 {
   "skill_name": "tw-human-voice",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "trigger_evals": [
     {
       "id": "trig-pos-1",
@@ -76,9 +76,9 @@
       "id": "behav-3",
       "prompt": "到底什麼是 RAG？跟微調（Fine-tuning）差在哪？請講到非工程師也一眼看懂。",
       "assertions": [
-        "Leads with an immediate everyday analogy rather than an academic acronym definition",
+        "Opens with the problem RAG solves or one plain everyday comparison, not an academic acronym definition",
         "Clearly contrasts dynamic external knowledge lookup (RAG) against tone/format behavior shaping (Fine-tuning)",
-        "Avoids flat 4+ consecutive bold-colon bullet walls and nominalized phrases like 進行知識遷移 or 降低認知負荷"
+        "Connects the points causally instead of listing definitions, uses no dashes (破折號), and avoids nominalized phrases like 進行知識遷移 or 降低認知負荷"
       ]
     }
   ]
