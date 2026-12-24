@@ -115,3 +115,5 @@ mcp-discovery-cache/
 skill-data/handoff/
 # 跟 skills/.trash 裡那份內容相同的副本，含他人文章全文，不進公開 repo
 cold/skills/write-like-joyce-claudeai-copy-2026-11-23/
+# skill 垃圾桶：自動同步會推 skills/，這裡有他人文章與工作用 skill（2026-12-24）
+skills/.trash/
