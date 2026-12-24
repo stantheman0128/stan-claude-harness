@@ -1,6 +1,6 @@
 # Cache and temporary files
 cache/
-.credentials.json
+.credentials.json*
 history.jsonl
 stats-cache.json
 
