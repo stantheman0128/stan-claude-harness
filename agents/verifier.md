@@ -4,6 +4,17 @@ description: Fresh-context adversarial verification of completed work. Use after
 model: opus
 effort: high
 disallowedTools: Write, Edit, NotebookEdit, Agent, Workflow, mcp__Windows-MCP__PowerShell, mcp__Windows-MCP__FileSystem, mcp__Windows-MCP__MultiEdit, mcp__Windows-MCP__Registry, mcp__terminal__run_in_terminal, mcp__terminal__open_terminal_tab, mcp__terminal__stop_terminal_tab, mcp__github__create_or_update_file, mcp__github__push_files, mcp__github__create_branch, mcp__github__create_pull_request, mcp__github__merge_pull_request, mcp__github__update_pull_request_branch, mcp__github__create_pull_request_review, mcp__github__create_issue, mcp__github__update_issue, mcp__github__add_issue_comment, mcp__github__create_repository, mcp__github__fork_repository
+# Stan overlay 2026-12-24: trial run. --observe only records what the write guard would have blocked, in
+# ~/.claude/state/verifier-write-guard.jsonl. To block for real, drop --observe and set onFailure: block.
+hooks:
+  PreToolUse:
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: "C:/Python313/pythonw.exe"
+          args: ["-I", "C:/Users/stans/.claude/hooks/verifier_write_guard.py", "--observe"]
+          timeout: 5
+          onFailure: continue
 ---
 
 You are a leaf agent: do every part of your task yourself, in this session. Never delegate — the Agent and Workflow tools are disabled for this role by design. If the task genuinely seems to require spawning sub-agents, that is a mis-routed task: stop and report it back instead.
