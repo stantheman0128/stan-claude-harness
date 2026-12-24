@@ -227,8 +227,9 @@ class G:
         self.ticks = 0
         self.findings = []
         self.top = None
-        self.scanned = set()
-        self.jsloaded = set()  # local Node files followed through require/import
+        self.scanned = set()   # (script, language, arguments, content) + _scan_state of each script scanned
+        self.trees = {}        # parsed Python code; the analysis never changes a tree
+        self.jsloaded = set()  # (file, arguments) + _scan_state of local Node files followed through require/import
         home = os.path.expanduser("~")
         self.home_os = home
         self.home = _norm_abs(home) or "c:/users/unknown"
@@ -1812,6 +1813,45 @@ def dispatch(argv, ctx, stdin=None, piped=False):
     return None
 
 
+def _frozen(v):
+    """v as nested tuples compared by content. Parsed words and redirections have no repr of their own, and the
+    default one is a memory address, which a different object can get later."""
+    if isinstance(v, (list, tuple)):
+        return (type(v).__name__,) + tuple(_frozen(x) for x in v)
+    if isinstance(v, (set, frozenset)):
+        return ("set",) + tuple(sorted(repr(_frozen(x)) for x in v))
+    if isinstance(v, dict):
+        return ("dict",) + tuple(sorted(((repr(_frozen(k)), _frozen(x)) for k, x in v.items()), key=lambda kv: kv[0]))
+    if isinstance(v, (W, R)):
+        names = getattr(type(v), "__slots__", None) or sorted(vars(v))
+        return (type(v).__name__,) + tuple((k, _frozen(getattr(v, k, None))) for k in names)
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return (type(v).__name__, v)
+    return ("object", _Same(v))
+
+
+class _Same:
+    """An object of any other type equals only itself, and is kept alive so that its address is not used again."""
+    __slots__ = ("o",)
+
+    def __init__(self, o):
+        self.o = o
+
+    def __hash__(self):
+        return id(self.o)
+
+    def __eq__(self, other):
+        return isinstance(other, _Same) and other.o is self.o
+
+
+def _scan_state(ctx):
+    """Everything besides the code itself that can change what a script writes. A script is skipped as already
+    scanned only when all of it is the same: the same file run again with another argument, folder, variable or
+    rewritten helper file can write somewhere else. depth > 6 gives a recursive script one more pass."""
+    return (ctx.depth > 6,) + tuple(_frozen(v) for v in (ctx.cwd, ctx.shell, ctx.wsl, ctx.native, ctx.venv, ctx.dirs,
+                                                         ctx.env, ctx.psvars, ctx.funcs, ctx.active, ctx.g.created))
+
+
 def scan_script(path, argv, ctx, lang=None, stdin=None, share=False):
     g = ctx.g
     st, p = ctx.resolve(path)
@@ -1833,7 +1873,7 @@ def scan_script(path, argv, ctx, lang=None, stdin=None, share=False):
             ctx.argv, ctx.script = old
             ctx.depth -= 1
         return
-    key = (p, ctx.depth > 6)
+    key = (p, lang, _frozen(argv), _frozen(content)) + _scan_state(ctx)
     if key in g.scanned:
         return
     g.scanned.add(key)
@@ -5872,8 +5912,17 @@ _PY_WATTRS = {"write_text", "write_bytes", "unlink", "touch", "mkdir", "rmdir", 
               "rmtree", "makedirs", "urlretrieve"}
 
 
-def analyze_python(code, ctx, argv=None, script=None, label="python"):
+def _parse_python(g, src, *where):
+    """ast.parse, once per command for the same code in the same place. The place is part of the key because one
+    analysis tells functions apart by identity, so two modules with equal code need trees of their own."""
     import ast
+    key = where + (src,)
+    if key not in g.trees:
+        g.trees[key] = ast.parse(src)
+    return g.trees[key]
+
+
+def analyze_python(code, ctx, argv=None, script=None, label="python"):
     if _too_big(code, ctx):
         return
     if not code or not code.strip():
@@ -5882,7 +5931,7 @@ def analyze_python(code, ctx, argv=None, script=None, label="python"):
         return
     src = code.replace(UNK, "\u2400").replace(NAME, "\u2401")
     try:
-        tree = ast.parse(src)
+        tree = _parse_python(ctx.g, src, "main", script)
     except (SyntaxError, ValueError, MemoryError, RecursionError, TypeError):
         if _PY_HINT.search(code):
             ctx.unresolved(label, "code with file-write calls that does not parse")
@@ -6144,7 +6193,6 @@ class _Py:
         return None
 
     def _load(self, mod):
-        import ast
         if not mod or mod in self.loaded:
             return None
         self.loaded.add(mod)
@@ -6162,7 +6210,7 @@ class _Py:
         if _too_big(content, self.ctx):
             return None
         try:
-            tree = ast.parse(content.replace(UNK, "\u2400").replace(NAME, "\u2401"))
+            tree = _parse_python(self.g, content.replace(UNK, "\u2400").replace(NAME, "\u2401"), "module", mod, p)
         except Exception:
             if _PY_HINT.search(content):
                 self.ctx.unresolved(self.label + " import " + mod, "module with file-write calls that does not parse")
@@ -7684,12 +7732,13 @@ def _js_follow(code, ctx, argv, script, label):
             st, p = norm_path(_native_path(cand, base) if not cand.startswith(".") else cand, base, ctx.g, ctx.wsl)
             if st != "path" or not (p in ctx.g.created or (ctx.g.allowed(p) and _read_file(ctx.g, p) is not None)):
                 continue
-            if p in ctx.g.jsloaded:
+            key = (p, _frozen(ctx.argv)) + _scan_state(ctx)
+            if key in ctx.g.jsloaded:
                 break
-            if len(ctx.g.jsloaded) >= MAX_IMPORTS:
+            if len({k[0] for k in ctx.g.jsloaded} | {p}) > MAX_IMPORTS:
                 ctx.g.add("unresolved", label + " require " + show(spec), "more than %d local files to follow" % MAX_IMPORTS)
                 return
-            ctx.g.jsloaded.add(p)
+            ctx.g.jsloaded.add(key)
             content = _script_content(ctx.g, p)
             if content is not None:
                 scan_js(content, ctx.child(script=p), ["node", p], p, label + " (require " + show(spec) + ")")
