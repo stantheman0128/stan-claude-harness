@@ -39,3 +39,20 @@
 
 2026-11-23 晚：Stan 核可兩件事。(1) coding fan-out 從 Sonnet xhigh 改 Opus high，審查 fan-out 改派 verifier 角色，Sonnet xhigh 只留給工具自動化批次；理由是 Ultra 只有「全部模型」與「Fable」兩條週額度，分散到 Sonnet 額度的前提不在了（CLAUDE.md v2.14）。(2) CursorBench 表換成 4.1（https://cursor.com/evals ，2026-11-23 讀；2026-11-18 改版），SKILL.md 與 `model-picks.md` 引用的 CursorBench 數字跟著換，System Card 頁碼引的舊版數字照原樣保留並標版本。研究在 `C:\Users\stans\Projects\model-blackbox-eval\research-2026-11-23-ladder-tooling\`（`results/thirdparty.json` 有 4.1 各列原始讀數與複核）。
 - 未驗證項：Haiku 5.5 的 4.1 讀數只有複核者讀過一次，研究者那輪沒列。
+
+2026-12-24：router 換成 Opus 5.6 / Sonnet 5.6 版（Stan 核可，Claude Code v2.1.355）。路由決定與數字來自同日的整理檔（session scratchpad 的 `router56-brief.md`）與 System Card 文字；數字抽查過 card 內文，只在圖上的分檔數字沒有重讀。
+- 來源：
+  - https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card （2026-12-21）
+  - https://www.anthropic.com/news/claude-opus-5-6
+  - https://claude.dev/blog/getting-the-most-out-of-opus-5-6/
+  - https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6
+  - https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6
+  - https://platform.claude.com/docs/en/build-with-claude/context-windows
+  - https://code.claude.com/docs/en/advisor
+- 改了：coding 起點降到 medium，executor-high 降到 high；工具自動化從 Sonnet xhigh 改 Opus high；Sonnet 不開 xhigh、max；Fable 改成換一個模型的看法；新增硬規則 17。
+- 未驗證項（5.6）：
+  - Opus 5.6 在 Claude Code 能不能開 fast mode、價格多少。
+  - 換 effort 保不保 cache、換模型保不保留推理、`ultrathink`、tokenizer、早停、progress-update 顯示、大 max_tokens 的需求（現有說法都是 5.5 或更早的資料）。
+  - context、max output、cutoff、batch 價格。
+  - cryptanalysis 改送誰（已查證，不算未驗證）：發布文寫 Opus 5.6 改送 Opus 5.5、Sonnet 5.6 改送 Sonnet 5.5；card p229 那次評測用的是 Opus 5。
+  - 30 分鐘以上無人值守工作沒有單獨的檔位數據。

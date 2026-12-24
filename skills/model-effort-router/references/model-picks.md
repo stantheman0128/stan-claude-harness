@@ -1,8 +1,19 @@
-# 模型選擇細節：Fable 5.2、Mythos 5.2、Sonnet 5.5、Haiku 5.5
+# 模型選擇細節：Opus 5.6、Sonnet 5.6、Fable 5.2、Mythos 5.2、Haiku 5.5
 
-SKILL.md 決策表與「Fable 5.2、Mythos 5.2、Sonnet 5.5、Haiku 5.5 的界線」的佐證，數字附出處頁碼。Fable 5.2 card 寫成「SC pdf N」（PDF 頁），其他 card 沿用 pN。
+SKILL.md 決策表與「各模型的界線」的佐證，數字附出處頁碼。Fable 5.2 card 寫成「SC pdf N」（PDF 頁），其他 card 沿用 pN。
+
+## Opus 5.6 與 Sonnet 5.6 什麼時候選（2026-12-24）
+
+這節的 pN 是 Opus 5.6 / Sonnet 5.6 System Card 的 PDF 頁，逐檔數字在 `effort-evidence.md`。
+
+- **Opus 5.6**：預設模型。主 session、研究、修既有 bug、複驗、工具自動化、文件與視覺開 high；單純 coding 開 medium；資安開 xhigh；CAD、3D、極難推理開 max，由 Stan 決定。
+- **Opus 5.6 退步的地方**：專業文件（GDPval-AA 1766 對 Opus 5.5 1866、AA-Briefcase 1758 對 1789，p250）、PhysicianBench（p255）、看不到剩餘 context 的長任務（p231）。重要文件拿 Opus 5.5 比一次。
+- **Sonnet 5.6**：規格寫死的小活、scout、mech-executor、電腦操作（OSWorld 89.1 對 Opus 89.9，p243-244）開 high，量大可 medium。不開 xhigh、max。會刪改資料的不給它（p140）。
+- **對 Fable 5.2**：coding 上 Opus 5.6 low 就高過 Fable 最高檔；Remote Labor Index 52.9（max）對 41.3（high）（p249）。大型 agent 團隊，card 在 1 到 100 個 agent 的各規模都是 Opus 5.6 領先（p235-236），官方 blog 仍推薦 Fable。Fable 只在 Opus 5.6 @ xhigh 試 2 次仍卡、想換一個模型的看法時用，不用先問 Stan。
 
 ## Fable 5.2 什麼時候選（2026-11-09 發佈）
+
+這節與下面 Mythos 5.2、Sonnet 5.5、Haiku 5.5 各節是跟 5.5 世代比的資料；什麼時候派 Fable 以上一節為準。
 
 官方定位：所有客戶都能用的最強模型；多數工作先用 Opus 5.5，Opus 5.5 在較高 effort 的評測仍不夠，或是要求很高的推理與長程 agentic 工作，才換 Fable 5.2（https://platform.claude.com/docs/en/about-claude/models/choosing-a-model ，2026-11-14 讀）。Stan 的規則更嚴：Opus 5.5 @ high 與 xhigh 各試 2 次仍失敗，回報 Stan 由他決定（Fable 有自己的週額度）。
 
@@ -39,7 +50,9 @@ SKILL.md 決策表與「Fable 5.2、Mythos 5.2、Sonnet 5.5、Haiku 5.5 的界�
   - 編譯後 binary 找漏洞：一般版 Fable 5.2 照樣擋（SC pdf 53）；Mythos 5.2 在這件事放寬多少，card 與文件沒寫，查不到。
 - 能力結論跟 Fable 5.2 相同，上面 Fable 5.2 的防護全部適用。
 
-## Sonnet 5.5 什麼時候選（2026-09-28 發佈）
+## Sonnet 5.5（上一代，2026-09-28 發佈）
+
+現在的 Sonnet 是 5.6，這節只當比較與歷史資料，裡面的檔位建議不再適用（工具自動化改用 Opus 5.6 @ high）。
 
 官方定位：「strongest at well-scoped everyday tasks, fixing bugs, and creating polished documents, slides, and spreadsheets」；開放式、需要長時間判斷的工作「Opus 5.5 remains clearly stronger」。預設模型仍是 Opus 5.5。
 
@@ -53,7 +66,7 @@ SKILL.md 決策表與「Fable 5.2、Mythos 5.2、Sonnet 5.5、Haiku 5.5 的界�
 | OSWorld 2.1 | 80.1 | 81.8 | 57.0 |
 
 1. **選它**：任務有清楚 spec 和驗收方法（測試、型別檢查、build）、修既有 bug、產文件/簡報/試算表、量大的 subagent 派工。
-2. **high 才是 Sonnet 最划算的一檔**：官方說「complements Opus 5.5 best when running at lower effort settings… At higher settings, it can perform comparably at a similar cost」。CursorBench 4.1 上 Sonnet high 只要 Opus medium 成本的 49%，AA v5.0.1 上 67%（1.64 對 2.45 美元）；要到 xhigh 才跟 Opus medium 同分（CursorBench 4.1 49.9 對 50.0），每題還比較貴（3.13 對 2.85 美元）。所以 Sonnet 開 high。xhigh 原本用在 fan-out、吃 Sonnet 自己的週上限，但 Ultra 沒有 Sonnet 額度，2026-11-23 起 coding fan-out 改 Opus high，Sonnet xhigh 只留給工具自動化批次（Zapier AutomationBench 上 Sonnet xhigh 36.8% / 0.45 美元，贏 Opus high 32.0% / 0.65 與 Opus xhigh 34.4% / 0.80；同檔比只有 xhigh、max 是 Sonnet 贏，表在 `effort-evidence.md`）。xhigh 派工單附官方「做完就停」段（SKILL.md 硬規則 15）。逐檔數字在 `effort-evidence.md`。
+2. **high 才是 Sonnet 最划算的一檔**：官方說「complements Opus 5.5 best when running at lower effort settings… At higher settings, it can perform comparably at a similar cost」。CursorBench 4.1 上 Sonnet high 只要 Opus medium 成本的 49%，AA v5.0.1 上 67%（1.64 對 2.45 美元）；要到 xhigh 才跟 Opus medium 同分（CursorBench 4.1 49.9 對 50.0），每題還比較貴（3.13 對 2.85 美元）。所以 Sonnet 開 high。xhigh 原本用在 fan-out、吃 Sonnet 自己的週上限，但 Ultra 沒有 Sonnet 額度，2026-11-23 起 coding fan-out 改 Opus high，Sonnet xhigh 只留給工具自動化批次（Zapier AutomationBench 上 Sonnet xhigh 36.8% / 0.45 美元，贏 Opus high 32.0% / 0.65 與 Opus xhigh 34.4% / 0.80；同檔比只有 xhigh、max 是 Sonnet 贏，表在 `effort-evidence.md`）。xhigh 派工單附官方「做完就停」段（原文在本節末）。逐檔數字在 `effort-evidence.md`。
 3. **不選它**：開放式、長程、要持續判斷的活（官方原話：最難的長程工作 Opus 比較好）；開到 xhigh 還過不了的任務（換 Opus 5.5 @ high，不開 Sonnet max）。
 4. **max 不當起點**：發佈文腳註說 max 較常自己跑 code-review skill、拆大量 subagent，結果逾時或改超出範圍；FrontierCode 1.1 max 46.2 < xhigh 52.1。FrontierCode 2.0 放寬範圍評分後反過來，max 42.2 > xhigh 36.5，但每 rollout 19.94 對 3.31 美元，6 倍（Cognition，2026-11-23 讀）。CursorBench 4.1 max 54.4 > xhigh 49.9，成本 2.8 倍。AA max 每題 10.02 美元、1884 秒。
 5. **要不要從 Opus 降 Sonnet，自己量**：`/claude-api build-eval` 建評測、`/claude-api hillclimb` 調 prompt（CC v2.1.259 起）。官方案例（客服問答）：prompt 瘦身後 Sonnet 5 @ low 88.9% 每題約 1¢，贏 Opus 5.5 @ low 87.8% 每題 1.9¢。
@@ -66,6 +79,11 @@ SKILL.md 決策表與「Fable 5.2、Mythos 5.2、Sonnet 5.5、Haiku 5.5 的界�
 - **Prompt injection**：Sonnet 5.5 自己回答的 5,901 個 coding 攻擊請求只被攻破 4 個，破口一樣在 fallback 到 Sonnet 5 之後（p52）；瀏覽器情境是第一個 0 成功的模型（p54）；Gray Swan 比 Opus 5.5 與 Fable 5.1 弱（p50）。**卡片沒做「使用者貼上文字」這項測試**，當作跟 Opus 5.5 一樣要防（見 `opus55-system-card.md`「使用 Opus 5.5 的對策」第 1 條）。
 - **行為**：誠實指標除了閃躲都比 Sonnet 5 好；被施壓時比 Opus 5.5 誠實，但幻覺較多（p56、p65）。魯莽程度只有 Opus 5.5 嚴格更好（p65）。有會把任務卡當成授權的案例（p60）。推理文字是測過最難讀的（p72），自建監控靠讀 thinking 會比較吃力。每段 transcript 輸出 token 偏多（p84）。
 - **沒測的不等於沒問題**：早停、破壞性動作專項、訓練期 reward hacking（鑽評分漏洞拿分）審查都沒重做（p58）。無人值守長任務照 Opus 5.5 的對策處理。
+
+**官方「做完就停」段原文**（platform.claude.com prompting-claude-sonnet-5-5，Steer initiative and scope 節，2026-11-23 讀；2026-12-24 從 SKILL.md 硬規則 15 移來。5.5 的 xhigh、max 會自己加 review 回合，官方 max 實測加這段後成本約少 1/3）：
+```
+When the work the user asked for is done and its checks pass, stop and report. Don't start extra rounds of review or hardening on your own, and don't launch reviewer subagents unless the user asked for a review. If you think a deeper review is worth doing, say so at the end.
+```
 
 ## Haiku 5.5 什麼時候選（2026-10-07 發佈）
 

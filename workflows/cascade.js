@@ -1,36 +1,41 @@
 export const meta = {
   name: 'cascade',
-  description: 'Run each task cheap-first; an independent verifier runs its check; on failure re-dispatch one rung higher with a handoff (Sonnet high, Opus high, Fable high, Fable xhigh), then stop and report',
+  description: 'Run each task cheap-first; an independent verifier runs its check; on failure re-dispatch one rung higher with a handoff (Sonnet high, Opus medium, Opus high, Opus xhigh twice, Fable high), then stop and report',
   whenToUse: 'Bulk, independent tasks that each come with a runnable check (tests, build, a command, a concrete acceptance test). Not for open-ended design work, and not for tasks that edit the same files unless sequential is true.',
   phases: [
-    { title: 'sonnet-high', detail: 'mech-executor, Sonnet 5.5 @ high' },
-    { title: 'opus-high', detail: 'executor, Opus 5.5 @ high' },
-    { title: 'fable-high', detail: 'executor-high prompt on Fable 5.2 @ high', model: 'fable' },
-    { title: 'fable-xhigh', detail: 'executor-high prompt on Fable 5.2 @ xhigh', model: 'fable' },
-    { title: 'check', detail: 'verifier, Opus 5.5 @ high, read and run only' },
+    { title: 'sonnet-high', detail: 'mech-executor, Sonnet 5.6 @ high' },
+    { title: 'opus-medium', detail: 'executor, Opus 5.6 @ medium' },
+    { title: 'opus-high', detail: 'executor-high, Opus 5.6 @ high' },
+    { title: 'opus-xhigh', detail: 'executor-high prompt on Opus 5.6 @ xhigh' },
+    { title: 'opus-xhigh-2', detail: 'second try on the same level, with the handoff from the first' },
+    { title: 'fable-high', detail: 'executor-high prompt on Fable 5.2 @ high, a different model on a stuck task', model: 'fable' },
+    { title: 'check', detail: 'verifier, Opus 5.6 @ high, read and run only' },
   ],
 }
 
-// 用法（2026-11-23，Stan 核可 cascade）：
+// 用法（2026-11-23，Stan 核可 cascade；2026-12-24 梯子改成 Opus 5.6 / Sonnet 5.6 的順序）：
 //   Workflow({ name: 'cascade', args: {
 //     context: '共用說明：repo 路徑、慣例、只准碰哪些路徑',
 //     tasks: [{ id: 'fix-parser', task: '要做什麼', check: '怎麼驗，例如在 X 跑 npm test 要全過' }],
-//     start: 0, top: 3,        // 預設從 Sonnet high 起、最高到 Fable xhigh；單一 task 可帶自己的 start／top
+//     start: 0, top: 5,        // LADDER 的位置，預設從 Sonnet high 起、最高到 Fable high；單一 task 可帶自己的 start／top
+//                              // 規格寫死的小活 start: 0；一般寫 code start: 1；修既有 bug、邊界多 start: 2；不想用到 Fable 就 top: 4
 //     sequential: false,       // task 會改到同一批檔案時設 true
 //   } })
 // 每一格做完都由 verifier 獨立跑 check；沒過才升一格，前一格改過的檔案留在原地，交接寫進下一格的派工單。
 // worker 回報 blocked（缺輸入、規格不清）就停在那一格，不升級：換大模型解決不了規格問題。
 // verifier 回報 inconclusive（check 跑不了：環境壞、缺輸入、要跑超過 10 分鐘）也停在那一格，不升級，理由相同（2026-11-24 verifier 加了 INCONCLUSIVE）。
 // 到頂還沒過就停，max 不在梯子上，要不要開由 Stan 決定。
-// Opus high 之後直接換 Fable high、不走 Opus xhigh：官方「If you're past high, test the next model up at a lower effort instead.」
-// （claude.dev which-claude-model-should-you-build-with，2026-11-09），而且 Fable 5.2 high 在 AA v5.0.1 已高過 Opus max。
-// 修既有 bug、資安這類一開始就該 xhigh 的工作，不要丟進這個梯子，直接派 executor-high 或 security-executor。
+// 順序照 model-effort-router 的升階路徑：Opus 5.6 走完 medium、high、xhigh 才換 Fable，因為 Fable 5.2 寫 code 已經不比 Opus 5.6 強
+// （FrontierCode 2.0 最高 50.2，Opus 5.6 low 就 56）。Fable 只在 xhigh 試 2 次仍不過時，拿來換一個模型的看法。
+// 資安工作不要丟進這個梯子，直接派 security-executor（Opus 5.6 @ xhigh）。
 
 const LADDER = [
   { name: 'sonnet-high', agentType: 'mech-executor' },
-  { name: 'opus-high', agentType: 'executor' },
+  { name: 'opus-medium', agentType: 'executor' },
+  { name: 'opus-high', agentType: 'executor-high' },
+  { name: 'opus-xhigh', agentType: 'executor-high', effort: 'xhigh' },
+  { name: 'opus-xhigh-2', agentType: 'executor-high', effort: 'xhigh' },
   { name: 'fable-high', agentType: 'executor-high', model: 'fable', effort: 'high' },
-  { name: 'fable-xhigh', agentType: 'executor-high', model: 'fable', effort: 'xhigh' },
 ]
 
 // 官方原文，platform.claude.com prompting-claude-sonnet-5-5「Steer initiative and scope」節（2026-11-23 讀）
@@ -80,7 +85,7 @@ function workerPrompt(t, rungIndex, handoff, context) {
   parts.push(`## Task ${t.id}\n${t.task}`)
   parts.push(`## How this will be checked\nAfter you finish, an independent verifier will run this check: ${t.check}\nRun the check yourself before you report and paste the tail of its real output. If you could not run it, say which check did not run and why. Do not edit the check or the tests to make them pass unless the task asks for that.`)
   if (handoff.length) {
-    parts.push(`## Previous attempts\nEarlier attempts on cheaper rungs did not pass the check. Their edits are still in the working tree: keep what is right, fix or revert what is wrong.\n\n${handoff.join('\n\n')}`)
+    parts.push(`## Previous attempts\nEarlier attempts did not pass the check. Their edits are still in the working tree: keep what is right, fix or revert what is wrong.\n\n${handoff.join('\n\n')}`)
   }
   parts.push('## Scope\nChange only what this task needs. If the task cannot be done without missing input or a decision from Stan, stop and report status "blocked" with what is missing.')
   if (rung.name === 'sonnet-high') parts.push(SONNET_STOP)

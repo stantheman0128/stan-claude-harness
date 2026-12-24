@@ -2,7 +2,40 @@
 
 SKILL.md「Effort 速查」與「升階路徑」的佐證。
 
-## 官方曲線
+## Opus 5.6 / Sonnet 5.6（2026-12-24 整理）
+
+pN 是 Opus 5.6 / Sonnet 5.6 System Card 的 PDF 頁；標「約」的是從圖上讀的，成本是每題美元。
+
+| 評測 | 模型 | low | medium | high | xhigh | max |
+|---|---|---|---|---|---|---|
+| FrontierCode 2.0（p223-224） | Opus 5.6 | 56 / $1.28 | 56 / $1.35 | 55.7 / $1.9 | 57.6 / $3.12 | 56 / $12.68 |
+| | Sonnet 5.6 | 42.1 / $0.48 | 46.6 / $0.6 | 49.5 / $0.95 | 52.1 / $1.61 | 52 / $3.79 |
+| CursorBench 4.1（p226-227） | Opus 5.6 | 58.9 / $2.3 | 58.6 / $2.5 | 61.0 / $3.3 | 60.9 / $4.7 | 63.9 / 約 $16 |
+| | Sonnet 5.6 | 48.5 / $0.72 | 51.1 / $0.92 | 53.7 / $1.6 | 57.0 / $2.6 | 58.9 / $6.3 |
+| AA Index v5.1（p221 與發布文） | Opus 5.6 | 未收錄 | 59 | 61 | 62 | 65 |
+| | Sonnet 5.6 | 未收錄 | 49 | 未收錄 | 57 | 59 |
+| WANDR 研究（p234） | Opus 5.6 | 70.0 / $7 | 70.4 / $7.6 | 72.5 / $11 | 74.3 / $17 | 76.0 / $33 |
+| | Sonnet 5.6 | 54.5 / $2.4 | 59.6 / $4 | 66.1 / $11 | 68.6 / $18 | 69.3 / $27 |
+| AutomationBench 1.5（p251） | Opus 5.6（$0.88 到 $1.95） | 53 | 55 | 59 | 56 | 63 |
+| | Sonnet 5.6（$0.34 到 $0.8） | 43 | 42 | 46 | 46 | 50 |
+| HLE-Diamond，有工具（p232） | Opus 5.6 | 85.1 | 84.7 | 85.0 | 86.7 | 90.2 |
+| | Sonnet 5.6 | 72.3 | 75.4 | 79.0 | 82.0 | 84.3 |
+| BenchCAD 2.1（p241-242） | Opus 5.6 | 約 73 | 約 75 | 約 80 | 約 84.5 | 91.4 |
+| | Sonnet 5.6 | 約 51 | 約 58 | 約 71 | 約 78 | 82 |
+| CVE Rediscovery（p266-267） | Opus 5.6 | 未收錄 | 約 85 | 約 86 | 約 88.5 | 91.2 |
+
+- 對照：FrontierCode Opus 5.5 max 47.3 / $12.87、Sonnet 5.5 42.2、Fable 5.2 xhigh 50.2 / $14.19；CursorBench Opus 5.5 max 58.1 / 約 $12、Fable 5.2 max 61.3 / 約 $49。
+- FrontierCode 每個分數只跑一輪，card 說 Opus 5.6 各檔的小差距可能沒有意義；max 只算到 660 次裡的 629 次（p223）。
+- 升檔：Opus medium → high 每題貴 32%（CursorBench）到 41%（FrontierCode），分數 +2.4 與 -0.3；high → xhigh 貴 42% 到 64%，分數 -0.1 與 +1.9。
+- Sonnet 不開 xhigh、max：Opus low 在 FrontierCode（56 / $1.28 對 52.1 / $1.61）、CursorBench（58.9 / $2.3 對 57.0 / $2.6）、WANDR（70.0 / $7 對 68.6 / $18）都分數更高也更便宜。
+- ARC-AGI-3 標準 harness：Opus 5.6 xhigh 86.6 → max 81.4，Sonnet 5.6 70.7 → 63.7，Fable 5.2 81.2 → 65.7（p256-257）。
+- Terminal-Bench 4.1（max）：Opus 5.6 73.0、Sonnet 5.6 67.9，Opus 5.5 69.2、Sonnet 5.5 68.8、Fable 5.2 68.0（p224）。
+- ProgramBench（p231）：不顯示剩餘 context 時 Opus 5.6 78.6、52% 的題目用完 context 沒交件，Sonnet 5.6 80.5、60%；每步顯示後 95.4 與 92.6（Opus 5.5 91.2 → 91.1）。
+- 專業文件（max，p250）：GDPval-AA Opus 5.6 1766、Sonnet 5.6 1801、Opus 5.5 1866；AA-Briefcase 1758、1733、1789，Sonnet 5.5 1804。
+
+以下到檔尾都是上一代的資料（Opus 5.5、Sonnet 5.5、Fable 5.2、Haiku 5.5，2026-11-23 以前讀）。Fable 5.2 與 Haiku 5.5 仍在用；AA v5.0.1、AutomationBench 1.0.6 跟上表的版本不同，不能混著比。
+
+## 官方曲線（上一代）
 
 - 舊實測曲線（Opus 5，僅供比例參考）：FrontierBench low 25% → high 39% → xhigh 44.4% → max 43%（不再漲）。
 - **Opus 5.5 官方曲線（Opus 5.5 System Card §8）**：CursorBench medium 52.5% / high 56.0% / max 57.8%（p179）；GDPval-AA xhigh 1820 ≈ max 1846 但 output token 少 51%（p209）；AA-Briefcase xhigh 少 41% token（p210）；Terminal-Bench 4.0 xhigh 66.4 vs max 64.8「在雜訊內」（p178）；FrontierCode 1.1 在 medium 最高（54.6），medium 以上反而下降，因為高 effort 會改超出範圍的東西被扣分（p176）。FrontierCode 2.0 放寬了範圍評分（Fable 5.2 card SC pdf 209），Opus 5.5 在 2.0 版改成一路漲到 max，見下方 FrontierCode 2.0 表。
@@ -12,7 +45,7 @@ SKILL.md「Effort 速查」與「升階路徑」的佐證。
 - Haiku 5.5 GDPval-AA：max 1620、medium 1277（medium 只用 max 約 1/10 的 output token）。
 - Sonnet 5.5 System Card 的 effort 細節在 `model-picks.md`；Fable 5.2 的分檔數字在 `fable52-system-card.md`。
 
-## 各模型五檔
+## 各模型五檔（上一代）
 
 Anthropic 沒用文字公布 Sonnet 5.5、Haiku 5.5 的逐檔分數，跨模型比較靠第三方。CursorBench 是 Cursor 的 harness（Cursor 也是 Anthropic 合作夥伴）；AA 的 Terminal-Bench 分數比 Anthropic 自報低。
 
@@ -118,7 +151,7 @@ Fable 5.1 的升檔數字留在 10-18 版（high → xhigh CursorBench +2.4；xh
 
 **各檔行為特性**（官方 prompting 指南、effort 文件與 System Card）
 - Opus 5.5：low 拒絕隱藏的惡意子任務時常只在思考裡拒絕、不告訴你（p142）；high 多買驗證與邊界；xhigh 每回合想更多、回合更長，知識型交付物還在漲（Briefcase high 1682、xhigh 1758、max 1797）。
-- Sonnet 5.5：low 簡單請求多半不思考、可能沒驗證就回報完成；medium 起幾乎每句都先想、長任務容易停下來問；xhigh 開始做自我審查回合，有時會開 subagent；max 叫它「做完就停、回報」可省約 1/3（官方段落逐字在 SKILL.md 硬規則 15）。每一檔都會多加沒要求的測試、文件、檔案，檔位越高越多。
+- Sonnet 5.5：low 簡單請求多半不思考、可能沒驗證就回報完成；medium 起幾乎每句都先想、長任務容易停下來問；xhigh 開始做自我審查回合，有時會開 subagent；max 叫它「做完就停、回報」可省約 1/3（官方段落逐字在 `model-picks.md` 的 Sonnet 5.5 節）。每一檔都會多加沒要求的測試、文件、檔案，檔位越高越多。
 - Haiku 5.5：low 長 prompt 會跳過搜尋、提早停、思考內容漏到輸出；medium 提早停止減半但仍會跳過驗證；high 是官方建議的嚴格照指令檔；xhigh 多輪對話會空回覆。
 - Fable 5.2：low 跑測試比 Fable 5.1 少、會講程式碼撐不住的肯定句（SC pdf 34）；low 與 medium 在長任務較常提早結束回合（列出剩下什麼、問要不要繼續、碰到普通障礙就停，prompting 指南）；medium 開放式研究題 63% 沒跑實驗就收手（SC pdf 34）；high 以上幾乎每則回覆前都會思考，叫它「直接答」不會少想，要少想就降檔（prompting 指南）；告訴它「你擁有這個 codebase」會大量整併重複程式碼，output token 多 70% 到 80%，還會改沒要求的東西（prompting 指南）。
 - Fable 5.1（legacy）：low 搜尋變少、多靠記憶；high 會多改範圍外的小東西、整檔重寫、只描述下一步而不去做；xhigh 長交付物先在思考裡打草稿。

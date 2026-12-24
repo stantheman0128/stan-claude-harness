@@ -2,12 +2,25 @@
 
 寫 API 整合、設定 Claude Code、查 alias 與預設值時讀這份。
 
-## 模型特性速查
+## 5.6 現況（2026-12-24，跟下面舊段落不同時以這節為準）
+
+- **Opus 5.6**（`claude-opus-5-6`）4/20 美元、cache read 0.20；**Sonnet 5.6**（`claude-sonnet-5-6`）2/10、cache read 0.10，都跟 5.5 同價。API 與 Claude Code 預設 effort 都是 medium（API 見 System Card p97）。context、max output、cutoff、batch、Opus 5.6 的 fast mode 與價格：未驗證。
+- **alias**：Claude Code v2.1.354 起 `opus` = Opus 5.6、`sonnet` = Sonnet 5.6。Stan 的機器 2026-12-24 是 v2.1.355。
+- **頂層 `effortLevel`** 對 5.5 以後的模型無效，要寫 `modelSettings["claude-opus-5-6"].effortLevel`。
+- **Stan 現況**（2026-12-24 讀 `settings.json`）：`model` 是 `opus[1m]`；`claude-opus-5-6` 存 high；`claude-sonnet-5-6` 沒存檔（medium）；`CLAUDE_CODE_SUBAGENT_EFFORT=high`，所以 coding fan-out 要明寫 `effort: "medium"`；`switchModelsOnFlag: false`。角色：executor medium、executor-high high、verifier high、security-executor xhigh（都是 Opus），scout 與 mech-executor Sonnet high。
+- **剩餘 context**：5.6 不會自動收到；`hooks/context-left.py` 在 50%、70%、85% 提醒。
+- **advisor**：訂閱方案 2027-01-05 UTC 停用。Stan 2026-12-24 決定關掉，`settings.json` 的 `advisorModel` 已刪。
+- **API**：thinking 關不掉，`budget_tokens` 與強制 tool_choice 回 400；API 會自動告訴模型自己的寫字速度，供估時用；長命令用 1 小時 cache（官方測省 20% 到 25%，Stan 的主 session 已經是 1 小時）。
+- **prompt**：視覺作品在 user 訊息加 `Make visuals look better.`（多數變好，輸出多 15% 到 40%）；過度確認用官方 Reduce unnecessary check-ins 段；行為與對策在 `opus56-sonnet56-system-card.md`。
+- 換 effort 保不保 cache、5.6 與其他模型之間保不保留推理、`ultrathink`：未驗證。
+- Ultra 假期用量減半計算到台灣時間 2027-01-04 08:00。
+
+## 模型特性速查（上一代 5.5 與 Fable 5.2）
 
 | | Sonnet 5.5（$2/$10） | Opus 5.5（$4/$20） | Fable 5.2（$8/$40） |
 |---|---|---|---|
 | model ID | `claude-sonnet-5-5` | `claude-opus-5-5` | `claude-fable-5-2`（2026-11-09 發佈） |
-| 定位 | 範圍明確的日常 coding、修 bug、文件；high 最划算 | 預設起點；agentic coding / 知識工作 / 電腦操作 | 所有客戶能用的最強模型；Opus 5.5 高檔仍不夠時 |
+| 定位 | 範圍明確的日常 coding、修 bug、文件；high 最划算 | 上一代預設；agentic coding / 知識工作 / 電腦操作 | 所有客戶能用的最強模型；Opus 5.5 高檔仍不夠時 |
 | cutoff | 2026-06 | 2026-06 | 2026-06 |
 | context / max output | 1M / 128k（Batch beta 300k） | 1M / 128k | 1M / 128k |
 | cache read | $0.10（base 5%，2026-10-07 起減半） | $0.20（base 5%） | $0.20（base 2.5%）；cache write 5 分鐘 $10、1 小時 $16 |
@@ -42,7 +55,7 @@ Opus 5 降為 legacy（$5/$25、預設 high、thinking 可關到 high、fast mod
 - 讀不懂的 block 不會報錯，API 這次請求直接丟掉、不計費。推理只有在自己的程式把它刪掉時才永久消失：保留完整歷史，不要每個模型各留一份。
 - thinking block 綁產生它的帳號；改動 system、tools 或前面的訊息會讓 prefix 檢查失敗，Fable 5.2 與 Mythos 5.2 直接回 400。
 
-## Claude Code 現況（2026-11-23 補到 v2.1.321）
+## Claude Code 現況（2026-11-23 補到 v2.1.321；預設模型、alias、Stan 現況已被上面「5.6 現況」取代）
 
 - 預設模型：Pro/Max/Team/Enterprise/API 全部 Opus 5.5；Sonnet 5.5 不是任何方案的預設。`opus` alias → Opus 5.5；`sonnet` → Sonnet 5.5（v2.1.284 起，只限 Anthropic API；Bedrock/Agent Platform/Foundry 仍指向 Sonnet 4.5）；`opusplan` → Opus 5.5 規劃 + `sonnet` 執行（Anthropic API 上即 Sonnet 5.5，由兩句文件推得）。規劃與執行之間切換算換模型，cache 會重讀。
 - **`fable` alias → Fable 5.2**（v2.1.321 起，除了 Claude apps gateway session，且沒設 `ANTHROPIC_DEFAULT_FABLE_MODEL`；gateway 要打 `/model claude-fable-5-2`）。Fable 5.2 需要 v2.1.321 起。**遷移**：v2.1.321 把存起來的 Fable 5.1 選擇改成 `fable` alias，Pro 與 Max 立刻改，Team 與 Enterprise 等組織允許；user settings 裡存的 `claude-fable-5-1` 在 Pro、Max、Ultra、Team、Enterprise 會改成 `fable`，Console 帳號與第三方平台保留 `claude-fable-5-1`。要用回 5.1 打 `/model claude-fable-5-1`（https://code.claude.com/docs/en/changelog 、model-config，2026-11-14 讀）。
