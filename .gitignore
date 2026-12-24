@@ -108,3 +108,10 @@ hooks/harness-autosync.log
 __pycache__/
 # Shims written by resource-sentinel's installer; the real hooks live in that repo
 hooks/sentinel-*.py
+
+# 2026-12-24 整理：執行期狀態、快取、個人交接筆記
+cc-plugin-buddy/
+mcp-discovery-cache/
+skill-data/handoff/
+# 跟 skills/.trash 裡那份內容相同的副本，含他人文章全文，不進公開 repo
+cold/skills/write-like-joyce-claudeai-copy-2026-11-23/
