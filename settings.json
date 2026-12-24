@@ -83,7 +83,14 @@
     "supabase:types-gen": "off",
     "ui:component-new": "off",
     "ui:page-new": "off",
-    "write-like-joyce": "off"
+    "write-like-joyce": "off",
+    "careful": "off",
+    "paxel-remote-setup": "off",
+    "pickup": "off",
+    "project-skill-library": "off",
+    "apply-grant": "off",
+    "adhd": "off",
+    "cutting-demo-videos": "off"
   },
   "hooks": {
     "PreToolUse": [
@@ -122,6 +129,38 @@
             "url": "http://localhost:19280/"
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe -I D:/Users/stans/Projects/guardian/hooks/guardian-route.py claude --instance main --mode advisory",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -149,28 +188,20 @@
         ]
       },
       {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "C:/Python313/pythonw.exe",
-            "args": [
-              "-I",
-              "C:/Users/stans/Projects/guardian/hooks/guardian-adopt.py",
-              "claude",
-              "--instance",
-              "main",
-              "--context"
-            ],
-            "timeout": 30
-          }
-        ]
-      },
-      {
         "hooks": [
           {
             "type": "http",
             "url": "http://localhost:19280/"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe -I D:/Users/stans/Projects/guardian/hooks/guardian-adopt.py claude --instance main --context",
+            "timeout": 30
           }
         ]
       }
@@ -215,6 +246,27 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -240,7 +292,16 @@
             "type": "command",
             "command": "C:/Python313/pythonw.exe",
             "args": [
-              "C:/Users/stans/.claude/hooks/skill-suggest.py"
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
             ],
             "timeout": 10
           }
@@ -250,14 +311,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Python313/pythonw.exe",
-            "args": [
-              "-I",
-              "C:/Users/stans/Projects/guardian/hooks/guardian-status.py",
-              "claude",
-              "--instance",
-              "main"
-            ],
+            "command": "C:/Python313/pythonw.exe -I D:/Users/stans/Projects/guardian/hooks/guardian-status.py claude --instance main",
             "timeout": 10
           }
         ]
@@ -285,6 +339,42 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-I",
+              "C:/Users/stans/.claude/hooks/context-left.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -297,6 +387,28 @@
             "args": [
               "-I",
               "C:/Users/stans/.claude/hooks/event-skill-nudge.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
             ],
             "timeout": 10
           }
@@ -322,6 +434,53 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Python313/pythonw.exe",
+            "args": [
+              "-B",
+              "-X",
+              "utf8",
+              "D:/Users/stans/Projects/agent-time-estimate/estimator/v5/hook_v5.py",
+              "--platform",
+              "claude",
+              "--mode",
+              "inject",
+              "--preflight-mode",
+              "async"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -331,12 +490,12 @@
   },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": false,
-    "context7@claude-plugins-official": true,
+    "context7@claude-plugins-official": false,
     "code-review@claude-plugins-official": false,
     "feature-dev@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
     "agent-sdk-dev@claude-plugins-official": false,
-    "clangd-lsp@claude-plugins-official": true,
+    "clangd-lsp@claude-plugins-official": false,
     "claude-code-setup@claude-plugins-official": false,
     "claude-md-management@claude-plugins-official": false,
     "code-simplifier@claude-plugins-official": false,
@@ -346,7 +505,7 @@
     "gopls-lsp@claude-plugins-official": false,
     "hookify@claude-plugins-official": false,
     "jdtls-lsp@claude-plugins-official": false,
-    "kotlin-lsp@claude-plugins-official": true,
+    "kotlin-lsp@claude-plugins-official": false,
     "learning-output-style@claude-plugins-official": false,
     "lua-lsp@claude-plugins-official": false,
     "php-lsp@claude-plugins-official": false,
@@ -364,24 +523,22 @@
     "superpowers-developing-for-claude-code@superpowers-marketplace": false,
     "superpowers-chrome@superpowers-marketplace": false,
     "claude-session-driver@superpowers-marketplace": false,
-    "claude-mem@thedotmack": false,
     "zeabur@zeabur": false,
-    "burn-credits@stan-local-plugins": true,
+    "burn-credits@stan-local-plugins": false,
     "loop-gate@stan-local-plugins": true,
     "quota-pacer@stan-local-plugins": true,
     "document-skills@anthropic-agent-skills": false,
     "cloudflare@cloudflare": false,
     "superpowers@claude-plugins-official": false,
     "claude-api@anthropic-agent-skills": false,
-    "playwright@claude-plugins-official": true,
+    "playwright@claude-plugins-official": false,
     "chrisbanes-skills@chrisbanes-skills": false,
     "modern-web-guidance@googlechrome": false,
     "static-analysis@trailofbits": false,
     "impeccable@impeccable": true,
     "i-have-adhd@i-have-adhd": false,
-    "typesafe@typesafe-ai": true,
+    "typesafe@typesafe-ai": false,
     "gputw@gputw": false,
-    "rc-anchor@rc-anchor": true,
     "data@synced": false,
     "design@synced": false,
     "engineering@synced": false,
@@ -479,12 +636,6 @@
         "repo": "GPUtw-ai/GPUtw-Skill"
       }
     },
-    "rc-anchor": {
-      "source": {
-        "source": "directory",
-        "path": "C:\\Users\\stans\\Projects\\rc-anchor"
-      }
-    },
     "sidequest": {
       "source": {
         "source": "github",
@@ -497,11 +648,47 @@
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": 400000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 400000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-mythos-5-2": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-mythos-5-1": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-5-6": {
       "effortLevel": "high"
     }
   },
   "autoCompactWindow": 400000,
-  "precomputeCompactionEnabled": true,
   "pluginConfigs": {
     "gputw@gputw": {
       "options": {
@@ -515,6 +702,7 @@
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "theme": "light",
+  "precomputeCompactionEnabled": true,
   "switchModelsOnFlag": false,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,

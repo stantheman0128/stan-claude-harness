@@ -17,14 +17,14 @@
 | commit 前清單 | `REVIEW.md` | 改這個 repo 時照 diff 命中的項目查（hook、plugin、CLAUDE.md、settings 等 15 列）；一律讀 master 版：`git show master:REVIEW.md` |
 | 設定 | `settings.json` | 權限、hooks 掛載、enabledPlugins、marketplace 指標（指向下面的 local-plugins） |
 | 狀態列 | `statusline.sh` | 自製 statusline（context%、effort 顯示） |
-| Hooks | `hooks\` | 17 支：skill 觸發系統 3 支＋規則檔、事件觸發 skill 提醒 1 支（event-skill-nudge.py：對外文字前提醒 humanizer、git 衝突時提醒 resolving-merge-conflicts）、守門 3 支（careful、mode、research）、session 中文名、ADHD 常駐、claude-mem 6 支、overlay 檢查 1 支（`overlays\`）、harness 自動同步 1 支（harness-autosync.py） |
+| Hooks | `hooks\` | 18 支：剩餘 context 提醒 1 支（context-left.py：用到自動壓縮點的 50%、70%、85% 各提醒模型一次）、skill 觸發系統 3 支＋規則檔（其中 skill-suggest.py 與 skill-rules.json 2026-12-24 起從 settings.json 拿掉、檔案保留；用量紀錄照跑）、事件觸發 skill 提醒 1 支（event-skill-nudge.py：對外文字前提醒 humanizer、git 衝突時提醒 resolving-merge-conflicts）、守門 3 支（careful、mode、research）、session 中文名、ADHD 常駐、claude-mem 6 支、overlay 檢查 1 支（`overlays\`）、harness 自動同步 1 支（harness-autosync.py） |
 | Agents | `agents\` | pilotfish 分工制：scout / mech-executor / executor / executor-high / security-executor / verifier / quant-analyst / deep-research-agent |
-| Workflows | `workflows\` | 存檔的 dynamic workflow，用 `Workflow({name})` 叫：`cascade.js`（2026-11-23，批次工作便宜的先做、verifier 驗不過就升一格，Sonnet high → Opus high → Fable high → Fable xhigh，到頂就停） |
+| Workflows | `workflows\` | 存檔的 dynamic workflow，用 `Workflow({name})` 叫：`cascade.js`（2026-11-23，批次工作便宜的先做、verifier 驗不過就升一格，Sonnet high → Opus medium → high → xhigh 兩次 → Fable high，到頂就停；2026-12-24 改成 5.6 的順序） |
 | Skills | `skills\` | 34 資料夾，**全量進版控**，用途見 `skills\CATALOG.md`；2026-11-24 新增 `lenses`（動手前回看清單：隱含狀態機、不變量、故障演練等 14 項）；humanizer×2 例外見下 |
 | Overlays | `overlays\` | plugin overlay patch 檔（impeccable 5 條 harvest 等）——plugin 升版被蓋掉時的還原依據 |
 | 舊 slash commands | `commands\` | 17 支 legacy（reels、api:*、misc:*、supabase:*、ui:* 等），多數已冷藏、檔案留存 |
 | skill 狀態資料 | `skill-data\` | skill 的執行歷史檔（adversarial-review、upstream-insights-report） |
-| **自製 plugin 市集** | `local-plugins\` | marketplace 名 `stan-local-plugins`：**burn-credits** 2.0.0（`/burn` 掃全專案找問題批量修，燒剩餘額度；原名 project-sweep）、**loop-gate** 1.1.1（Stop hook 機器驗證 gate，加上 e2e gate 觀察模式）、**quota-pacer** 0.8.5（額度感知節奏器，接近上限前收手寫交接） |
+| **自製 plugin 市集** | `local-plugins\` | marketplace 名 `stan-local-plugins`：**burn-credits** 2.0.0（`/burn` 掃全專案找問題批量修，燒剩餘額度；原名 project-sweep；2026-12-24 停用）、**loop-gate** 1.1.1（Stop hook 機器驗證 gate，加上 e2e gate 觀察模式）、**quota-pacer** 0.8.5（額度感知節奏器，接近上限前收手寫交接） |
 | 工具腳本 | `scripts\` | `inspect_repo.py`：陌生 repo 開 session 前列出 hook、MCP、可疑指令行，只讀不執行，會跟 CLAUDE.md 的 `@import`、掃子資料夾的指令檔，碰到 symlink 或讀不完就判成掃描不完整（`py -I ~\.claude\scripts\inspect_repo.py <路徑>`）；`codex-style-audit.py`：統計 codex 輸出風格的中途與最終訊息；`Fix-ClaudeDesktopHives.ps1`：Claude Desktop 異常關閉後殘留 registry hive、開不起來時用 |
 | 固定情境測試 | `evals\harness-rules\` | 用 `claude -p` 在暫時 repo 測鐵則與 agent 定義：verifier 不准修、秘鑰檔只用 Glob、scout 帶 file:line、lenses 有無對照、中文沒有破折號。`python -B evals\harness-rules\run.py`，一次約 8 分鐘，輸出放 `%TEMP%\harness-eval\`，不進 repo |
 | 回歸測試 | `tests\` | inspect_repo、eval guard 與 JobTree、autosync gitleaks 第二層。fixture 和暫時 repo 都在執行時建到暫存資料夾，跑完就刪；指令見 REVIEW.md。參數換成舊版檔案的路徑，可以確認測試抓得到舊版的洞 |
@@ -45,7 +45,7 @@
 
 ## loop-gate 速查（掛驗證 gate 的專案）
 
-- 掛了 gate 的專案 = 有 `.claude\verify.json` 且經信任註冊者。目前：`chrome-extensions`、`payclaw`、`meeting-translator`（887 個測試加型別檢查，約 20 秒）、`rc-anchor`、`remote-display-profiles`、`krillion`（後三個沒有測試，只查語法或編譯）、`~\.claude` 自身（dogfood：selftest 當 verify 命令）。
+- 掛了 gate 的專案 = 有 `.claude\verify.json` 且經信任註冊者。目前：`chrome-extensions`、`payclaw`、`meeting-translator`（887 個測試加型別檢查，約 20 秒）、`rc-anchor`（2026-12-23 退役，gate 沒拆）、`remote-display-profiles`、`krillion`（後三個沒有測試，只查語法或編譯）、`~\.claude` 自身（dogfood：selftest 當 verify 命令）。
 - 幫新專案掛：對 Claude 說「幫 X 專案掛驗證 gate」或「用 loop engineering 做」，或手動：
   寫 verify.json → `py ~\.claude\local-plugins\loop-gate\scripts\trust_manifest.py <專案根>`。
 - 信任過的 verify.json 被改了：gate 跳過不跑，當下顯示一行提醒，重新跑 trust_manifest.py 才恢復（1.1.0 起）。
@@ -59,7 +59,7 @@
 
 | 迴圈 | 觸發 | 狀態 |
 |---|---|---|
-| loop-gate 驗證 gate | 每次 Stop（掛 manifest 的專案） | chrome-extensions、payclaw、meeting-translator、rc-anchor、remote-display-profiles、krillion、harness 自身 |
+| loop-gate 驗證 gate | 每次 Stop（掛 manifest 的專案） | chrome-extensions、payclaw、meeting-translator、rc-anchor（已退役）、remote-display-profiles、krillion、harness 自身 |
 | e2e gate（loop-gate 1.1.1） | SessionStart 記下 HEAD；Stop 看改動量與驗證證據；Bash 的 `git commit`、`gh pr create` | observe，只記錄（2026-11-24 起，下個 session 生效） |
 | check-skills-update | 排程 `CheckSkillsUpdate` 每週一 09:23；**錯過→下次開機登入後自動補跑**（StartWhenAvailable，2026-07-12 啟用） | Ready |
 | skill 用量對帳 | 每次 Stop → `skill-usage\` | 運作中 |

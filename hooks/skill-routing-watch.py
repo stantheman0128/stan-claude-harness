@@ -85,7 +85,7 @@ def banner() -> str:
     except Exception:
         pass
     return (
-        "⚙️ [skill 系統啟用中] 關鍵字提醒(UserPromptSubmit) + 用量紀錄(Stop) + 失手對帳(misses) 運作中"
+        "⚙️ [skill 系統啟用中] 事件提醒(工具呼叫時) + 用量紀錄(Stop) + 失手對帳(misses) 運作中"
         + tail + miss_tail
         + "。（請在本 session 第一則最終回覆的最後一行把這行顯示給使用者一次，讓他確認系統在跑；"
         "不要放在開頭或中途訊息，之後也不必重複。）"
@@ -159,7 +159,7 @@ def main() -> int:
     except Exception:
         pass
 
-    print(banner())
+    # Banner suppressed in CLAUDE.md v3.0 slim-down (2026-12-21); keep overlay & plugin-drift warnings.
     warning = overlay_warning(set(current["plugins"]))
     if warning:
         print(warning)

@@ -16,7 +16,7 @@ user-invocable: true
 | 除錯 | 一般 bug 直接修，先重現再改 | flaky、效能回歸、多元件、或第一次就猜錯 → `diagnosing-bugs`（先建紅燈可重現迴圈再查）；連 3 次修不好 → 停下回報 Stan，列出可能錯的假設 |
 | 規劃 / spec | `guided-dev`（產品決策給人、技術決策給 Claude、切可驗證 slice） | 需求還講不清 → `grilling` 的「還沒有計畫」段；步驟寫進 `tasks/todo.md`（CLAUDE.md 第 5 條） |
 | 逼問既有計畫 | `grilling`（一次一題，能查 codebase 就自己查） | 還沒計畫、先抓 who/why/success → `grilling` 的「還沒有計畫」段（interview-me 的規則已併入） |
-| 發想 | `grilling` 的「還沒有計畫」段（一次一題收斂需求） | 已知要做什麼、但有多組可行解要拉開（命名、API 表面、架構取捨）→ `adhd`（5 個框架平行發散，約 10 個 agent、成本 5-10x；題目有唯一標準答案時它會自行 abort） |
+| 發想 | `grilling` 的「還沒有計畫」段（一次一題收斂需求） | 已知要做什麼、但有多組可行解要拉開（命名、API 表面、架構取捨）→ ❄️ `adhd`（5 個框架平行發散，約 10 個 agent、成本 5-10x；題目有唯一標準答案時它會自行 abort） |
 | code review | 內建 `/code-review` | 收到 maintainer 回饋 → `oss-factory` 的「收到 maintainer review」段（receiving-code-review 的規則已併入） |
 | 程式簡化 | 內建 `/simplify` | 無。通則：既有測試要不改就過，要改測試才過＝行為變了 |
 | 效能 | 沒有專用 skill：先量、再改、再量 | 線上單頁深度稽核且有 Chrome DevTools MCP → ❄️ `cloudflare:web-perf`（plugin 已停用）；改壞才變慢 → `diagnosing-bugs` |
@@ -36,9 +36,9 @@ user-invocable: true
 - 去 AI 寫作痕跡 → `humanizer`（英）/ `humanizer-zh-tw`（繁中，含學術 Academic Mode）
 - PDF → Markdown：要圖檔切出、複雜表格、掃描檔、公式轉 LaTeX、離線 → `mineru`（本機 CPU 慢；雷：底線跳脫、中英黏字、偶吞符號，要 regex 清）。要乾淨中文正文、要快 → ❄️ `mistral-ocr-tts`（雷：頁碼混入、圖只給死連結）
 - docx / pptx / pdf / xlsx 生成或編輯 → 桌面 app 內建 anthropic-skills（`document-skills` plugin 已停用）
-- 把專案部落知識固化成 skill 庫 → `project-skill-library`（Phase 0 閘門：部落知識、夭折路線史、還會繼續做，三缺一就只寫 HANDOFF.md）
+- 把專案部落知識固化成 skill 庫 → ❄️ `project-skill-library`（Phase 0 閘門：部落知識、夭折路線史、還會繼續做，三缺一就只寫 HANDOFF.md）
 - Claude ↔ Codex 交接 → `cross-model-handoff`（給 Codex 的 brief 剝掉「先給計畫、回報進度」；AGENTS.md 只放硬約束與驗證指令）
-- 用 TypeSafe API（typed 判斷／機率，不生成文字）做路由、排序、抽取、驗證 → `typesafe:typesafe-ai`（2026-09-19 裝；要 `TYPESAFE_API_KEY`）
+- 用 TypeSafe API（typed 判斷／機率，不生成文字）做路由、排序、抽取、驗證 → ❄️ `typesafe:typesafe-ai`（2026-09-19 裝，2026-12-24 停用；要 `TYPESAFE_API_KEY`）
 - 理解大型不熟的 codebase → `graphify` CLI（ad-hoc `graphify extract <程式碼子集>` 建圖再 `explain`/`affected`；別跑 `graphify install`，會寫常駐 hook）
 - 冷藏中、情境出現先復原：Android → ❄️ `chrisbanes-skills`；Chrome 擴充 → ❄️ `modern-web-guidance`；DDD → ❄️ `domain-modeling`；pre-commit → ❄️ `setup-pre-commit`；拋棄式原型 → ❄️ `prototype`；成長 / AARRR → ❄️ `product-growth`；12-factor agent 系統 → ❄️ `12-factor-*`；投研報告 → ❄️ `report-verifier` / `upstream-insights-report` / `adversarial-review`
 

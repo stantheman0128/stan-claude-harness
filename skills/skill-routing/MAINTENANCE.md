@@ -9,6 +9,8 @@
 1. `~/.claude/hooks/skill-rules.json` — 各規則的 `why` 寫成「預設 X；情境 Y → Z」濃縮判準；`skills` 陣列順序＝表的預設排第一
 2. 全域 `~/.claude/CLAUDE.md` 第 1 條的**分流摘要**（已取代原本點名 superpowers 的清單）— 每個重疊領域一行，常駐 context 讓任務中途也有判準
 
+（2026-12-24 起 `skill-suggest.py` 停用，投放物 1 的 `skill-rules.json` 不必再同步；現在只有 `event-skill-nudge.py` 會記錄建議，下面的對帳照跑。）
+
 失手對帳閉環：`skill-suggest.py` 記錄建議 → `skill-usage-log.py`(Stop) 對帳實際載入 → `~/.claude/skill-usage/misses-<session>.jsonl` 的原子 session 快照 → `skill-routing-watch.py` 開場 banner 顯示。舊 `misses.jsonl` 僅供尚未有新快照的歷史 session read-only fallback。常被無視的規則＝判準不夠有說服力，回來改表與 why 措辭，不再升 mandatory（2026-09-19 Fable 5.1 稽核後強制區全改軟提醒；hook 提醒是參考不是命令）。
 
 ## 維護：新工具評估交給 `new-skill`
