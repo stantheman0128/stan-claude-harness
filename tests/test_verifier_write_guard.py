@@ -21,7 +21,7 @@ PROJECT = ROOT.replace("\\", "/")
 BAD = PROJECT + "/zz-guard-test.txt"
 
 
-class Guard(unittest.TestCase):
+class Judge(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="write-guard-").replace("\\", "/")
         self.addCleanup(shutil.rmtree, self.dir, True)
@@ -49,6 +49,8 @@ class Guard(unittest.TestCase):
         self.check("block", unsafe + "\n" + safe)
         self.check("block", safe + "\n" + unsafe)
 
+
+class Guard(Judge):
     def test_arguments_python(self):
         s = self.script("w.py", 'import sys\nopen(sys.argv[1], "w").write("x")\n')
         self.both_orders("python %s %s" % (s, self.ok), "python %s %s" % (s, BAD))
@@ -122,6 +124,125 @@ class Guard(unittest.TestCase):
         self.check("allow", "\n".join("python %s case%d" % (s, i) for i in range(30)))
         self.assertLess(time.monotonic() - t, 2)
 
+
+class ScriptInput(Judge):
+    """A script that runs what it reads from standard input (CONTEXT: allowed until 2026-12-24)."""
+
+    def runs_input(self, runner, text, good=None, bad=None):
+        """The script is judged by the code piped, redirected or passed on to it, in either order."""
+        s = self.script("s" + {"bash": ".sh", "python": ".py", "node": ".js"}[runner], text)
+        good, bad = good or "touch " + self.ok, bad or "touch " + BAD
+        for how in ("echo '%s' | {} %s".format(runner), "{} %s <<< '%s'".format(runner),
+                    "{} %s <<'EOS'\n%s\nEOS\n".format(runner), "echo '%s' | timeout 5 {} %s".format(runner)):
+            pair = [how % ((c, s) if how.startswith("echo") else (s, c)) for c in (good, bad)]
+            with self.subTest(how=how):
+                self.both_orders(*pair)
+
+    def test_bash_eval_cat(self):
+        self.runs_input("bash", 'eval "$(cat)"\n')
+
+    def test_bash_eval_variable(self):
+        self.runs_input("bash", 'CMD=$(cat)\necho start\neval "$CMD"\n')
+
+    def test_bash_child_shell(self):
+        self.runs_input("bash", "cd /tmp\nbash\n")
+
+    def test_bash_child_shell_forms(self):
+        for body in ("bash -s", "sh -", "cat | bash", "bash /dev/stdin", "source /dev/stdin", "bash -c bash",
+                     "bash < /dev/stdin", "(bash)", "f() { bash; }\nf", "if true; then bash; fi",
+                     'bash -c "$(cat)"', "tee /tmp/copy.sh | bash", "xargs -I{} bash -c '{}'",
+                     "cat > /tmp/copy.sh\nbash /tmp/copy.sh", "bash <(cat)", "source <(cat)", 'eval "$(</dev/stdin)"',
+                     'exec 3>/dev/null\neval "$(cat)"', 'X=$(cat)\necho "$X" | bash'):
+            with self.subTest(body=body):
+                self.runs_input("bash", body + "\n")
+
+    def test_bash_read_loop(self):
+        s = self.script("loop.sh", 'while read -r line; do eval "$line"; done\n')
+        run = "printf '%%s\\n' '%s' '%s' | bash %s"
+        self.check("allow", run % ("touch " + self.ok, "echo done", s))
+        self.check("block", run % ("touch " + self.ok, "touch " + BAD, s))
+
+    def test_bash_python_on_input(self):
+        self.runs_input("bash", "python -\n", 'open("%s", "w")' % self.ok, 'open("%s", "w")' % BAD)
+
+    def test_bash_input_through_function_and_group(self):
+        for how in ("f() { bash; }; echo '%s' | f", "echo '%s' | (bash)", "echo '%s' | (cd /tmp; bash)"):
+            with self.subTest(how=how):
+                self.both_orders(how % ("touch " + self.ok), how % ("touch " + BAD))
+
+    def test_script_with_input_of_its_own(self):
+        """The outer input does not reach a command that has another one."""
+        for body in ("bash < /dev/null", "exec < /dev/null\nbash", "echo true | bash", "bash <<< true", "bash --version",
+                     "bash <(echo true)"):
+            s = self.script("own.sh", body + "\n")
+            with self.subTest(body=body):
+                self.check("allow", "echo 'touch %s' | bash %s" % (BAD, s))
+        s = self.script("own.py", "import subprocess\nsubprocess.run(['bash'], stdin=subprocess.DEVNULL)\n")
+        self.check("allow", "echo 'touch %s' | python %s" % (BAD, s))
+
+    def test_process_substitution(self):
+        self.both_orders("bash <(echo 'touch %s')" % self.ok, "bash <(echo 'touch %s')" % BAD)
+        self.check("allow", "diff <(echo 'touch %s') <(git status)" % BAD)
+
+    def test_exec_replaces_the_input(self):
+        s = self.script("ex.sh", "exec <<< 'touch %s'\nbash\n" % BAD)
+        self.check("block", "bash %s" % s)
+
+    def test_nested_script_inherits(self):
+        inner = self.script("inner.sh", 'eval "$(cat)"\n')
+        self.runs_input("bash", "bash %s\n" % inner)
+
+    def test_python_exec(self):
+        good, bad = ('open("%s", "w")' % p for p in (self.ok, BAD))
+        for body in ("exec(sys.stdin.read())", "code = sys.stdin.read().strip()\nexec(compile(code, 'x', 'exec'))",
+                     "exec(sys.stdin.buffer.read().decode('utf-8'))", "exec(open(0).read())", "exec(input())"):
+            with self.subTest(body=body):
+                self.runs_input("python", "import sys\n%s\n" % body, good, bad)
+
+    def test_python_child_process(self):
+        for body in ("os.system(input())", "os.system('bash')", "subprocess.run(['bash'])",
+                     "subprocess.run(sys.stdin.read(), shell=True)", "subprocess.run(['bash', '-c', sys.stdin.read()])",
+                     "subprocess.run(['bash'], input=sys.stdin.read(), text=True)",
+                     "for line in sys.stdin:\n    os.system(line)"):
+            with self.subTest(body=body):
+                self.runs_input("python", "import os, subprocess, sys\n%s\n" % body)
+
+    def test_python_input_argument(self):
+        s = "python -c \"import subprocess; subprocess.run(['bash'], input='%s', text=True)\""
+        self.both_orders(s % ("touch " + self.ok), s % ("touch " + BAD))
+
+    def test_node_child_process(self):
+        for body in ("cp.execSync(fs.readFileSync(0, 'utf8'))", "const c = fs.readFileSync(0).toString();\ncp.execSync(c)",
+                     "cp.spawnSync('bash', [], {stdio: 'inherit'})"):
+            with self.subTest(body=body):
+                self.runs_input("node", "const fs = require('fs'), cp = require('child_process');\n%s\n" % body)
+
+    def test_paths_from_input_stay_unknown(self):
+        """Input used as a path keeps blocking in the project, also when only part of it was read."""
+        for body in ('read A\ntouch "$A"', 'read A\nB=$(cat)\ntouch "$B"', 'head -1\nB=$(cat)\ntouch "$B"',
+                     'read A\nread B\necho x > "$B"', 'while read f; do touch "$f"; done'):
+            s = self.script("paths.sh", body + "\n")
+            with self.subTest(body=body):
+                self.check("block", "printf '%%s\\n' '%s' '%s' | bash %s" % (self.ok, BAD, s))
+
+    def test_loop_over_piped_paths(self):
+        loop = "printf '%s\\n%s\\n' | while read f; do touch \"$f\"; done"
+        self.check("allow", loop.replace("%s", self.ok))
+        self.check("block", loop.replace("%s", self.ok, 1).replace("%s", BAD))
+
+    def test_input_that_is_only_data(self):
+        """Scripts that parse their input, such as hooks fed JSON, are not blocked for what the data says."""
+        data = '{"tool_input": {"command": "echo x > %s"}}' % BAD
+        bodies = {"sh": 'INPUT=$(cat)\nCMD=$(echo "$INPUT" | jq -r .tool_input.command)\necho "$CMD" | grep -q rm && exit 2\nexit 0\n',
+                  "py": "import json, sys\nd = json.load(sys.stdin)\nprint(d['tool_input']['command'])\n",
+                  "js": "const d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\nconsole.log(d.tool_input)\n"}
+        for ext, body in bodies.items():
+            s = self.script("hook." + ext, body)
+            with self.subTest(ext=ext):
+                self.check("allow", "echo '%s' | %s %s" % (data, {"sh": "bash", "py": "python", "js": "node"}[ext], s))
+
+    def test_shell_code_on_input_does_not_feed_itself(self):
+        self.check("allow", "bash <<'EOS'\nbash\ncat\neval \"$(cat)\"\nEOS\n")
 
 if __name__ == "__main__":
     unittest.main()

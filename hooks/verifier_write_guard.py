@@ -53,6 +53,13 @@ Allowed write locations
   working directory), skipping folders that do not exist, so every candidate up to the first one
   that exists now is a possible target.
 
+Input passed on to a script
+  A script, function or child process reads the pipe, here-string or heredoc of the command that started it.
+  When that text is known, code the script runs from it is judged too: eval "$(cat)", a plain `bash` or
+  `python -` inside the script, while read ... eval, exec(sys.stdin.read()), os.system(input()), a child
+  process that inherits it, execSync(readFileSync(0)). Input used as a path in any other way stays unknown,
+  and input that the script only parses as data (a hook fed JSON) blocks nothing.
+
 Decisions
   1. Unresolved write targets are blocked unless the working directory at that point is itself an
      allowed location. If the guard sees a write primitive but cannot compute where it lands
@@ -134,7 +141,9 @@ Decisions
 
 Known gaps (accepted for the threat model): code the guard cannot see (a variable command name,
 `curl ... | sh`, exec()/eval() of computed strings, subprocess with computed arguments, a command
-file read through an unreadable redirect), interpreters without a write rule (R, Lua, sqlite3
+file read through an unreadable redirect, input that reaches a shell through the later commands of a
+piped { ...; } or loop, `done < file`, Popen.communicate(), eval() in Node, Perl, Ruby or PHP, or
+$input in PowerShell), interpreters without a write rule (R, Lua, sqlite3
 statements, ImageMagick variants beyond convert/mogrify), sed's `e` command, symlinks or
 junctions that point from TEMP into the project, a standard-library module that imports a
 shadowing local file further down the chain, PowerShell backtick-escaped flags, writes made by
@@ -394,10 +403,24 @@ def show(s):
     return s if len(s) <= 160 else s[:157] + "..."
 
 
+class _Stdin:
+    """Standard input that a script, function or child process inherits: its text, or None when the guard does not
+    know it. used: a command that may have read part of it has run, so the text is no longer exactly what `cat`
+    returns. Code run from it is still judged by the whole text."""
+    __slots__ = ("text", "used")
+
+    def __init__(self, text):
+        self.text, self.used = text, False
+
+
+_STDIN_PATHS = ("/dev/stdin", "/dev/fd/0", "/proc/self/fd/0")
+_SUBST_PATH = "/dev/fd/63"   # what <(cmd) expands to; its output is kept in G.created under this name
+
+
 class Ctx:
     """Evaluation context for one shell/interpreter scope."""
     __slots__ = ("g", "cwd", "env", "depth", "wsl", "argv", "script", "dirs", "venv", "shell", "psvars", "funcs",
-                 "active", "native")
+                 "active", "native", "stdin")
 
     def __init__(self, g, cwd, shell="bash"):
         self.g = g
@@ -413,6 +436,7 @@ class Ctx:
         self.psvars = {}
         self.funcs = {}
         self.active = frozenset()
+        self.stdin = None      # _Stdin that commands without a pipe or redirect of their own read
         self.native = False    # writes here are made by PowerShell itself ("/tmp" is <drive>:/tmp)
 
     def child(self, **kw):
@@ -1225,6 +1249,7 @@ def run_bash(toks, ctx):
                 words = []
                 k = j - 1
                 continue
+        group_in = _Stdin(prev_out) if t == "(" and piped and not words and not redirs else ctx.stdin
         if words or redirs:
             out = exec_simple(words, redirs, ctx, prev_out if piped else None, piped)
             words, redirs = [], []
@@ -1236,9 +1261,10 @@ def run_bash(toks, ctx):
                 last = last if t not in (";", "&&", "||", "&") else last
             piped, prev_out = False, None
         if t == "(":
-            stack.append((ctx.cwd, dict(ctx.env)))
+            stack.append((ctx.cwd, dict(ctx.env), ctx.stdin))
+            ctx.stdin = group_in
         elif t == ")" and stack:
-            ctx.cwd, ctx.env = stack.pop()
+            ctx.cwd, ctx.env, ctx.stdin = stack.pop()
     return last
 
 
@@ -1310,6 +1336,19 @@ _LEAD_RESV = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}
 
 
 def exec_simple(words, redirs, ctx, stdin, piped):
+    saved = ctx.stdin
+    if stdin is not None or piped:
+        ctx.stdin = _Stdin(stdin)   # a $(cat) in the words of a piped command reads the pipe
+    try:
+        out = _exec_simple(words, redirs, ctx, stdin, piped)
+    finally:
+        moved, ctx.stdin = ctx.stdin, saved
+    if [w.lit() for w in words] == ["exec"] and any(r.op in ("<", "<<", "<<-", "<<<") for r in redirs):
+        ctx.stdin = moved           # exec < file: the rest of the shell reads it
+    return out
+
+
+def _exec_simple(words, redirs, ctx, stdin, piped):
     g = ctx.g
     k = 0
     while k < len(words) and words[k].lit() in _LEAD_RESV:
@@ -1360,6 +1399,7 @@ def exec_simple(words, redirs, ctx, stdin, piped):
             return None
     stdin_content = stdin
     unk_in = False     # stdin comes from a redirect whose content the guard cannot read
+    passed_on = None   # $(</dev/stdin): the inherited input, as from cat
     out_targets = []
     for r in redirs:
         if r.op in ("<<", "<<-"):
@@ -1372,6 +1412,9 @@ def exec_simple(words, redirs, ctx, stdin, piped):
         elif r.op == "<":
             if r.target is not None:
                 vs = expand_word(r.target, ctx)
+                if vs[0] in _STDIN_PATHS and len(vs) == 1:
+                    passed_on = ctx.stdin.text if ctx.stdin is not None and not ctx.stdin.used else None
+                    continue
                 st, p = ctx.resolve(vs[0]) if len(vs) == 1 else ("unknown", None)
                 stdin_content = _script_content(g, p) if st == "path" else ("" if st == "null" else None)
                 unk_in = stdin_content is None
@@ -1381,10 +1424,13 @@ def exec_simple(words, redirs, ctx, stdin, piped):
                 ctx.write(label, v)
                 out_targets.append(v)
     argvs = expand_argv(rest, ctx)
+    if argvs == [["exec"]]:
+        ctx.stdin = _Stdin(stdin_content)
+        return None
     if not argvs or not argvs[0]:
         for a in assigns:
             _assign_var(a, ctx)
-        return None
+        return passed_on if not assigns else None
     cctx = ctx
     if assigns:
         cctx = ctx.child(depth=ctx.depth)
@@ -1587,10 +1633,13 @@ def expand_word(w, ctx):
             vals = [NAME]
         elif t == "p":
             if ctx.depth < MAX_DEPTH:
-                run_bash(p[2], ctx.child())
+                out = run_bash(p[2], ctx.child())
+                ctx.g.created.pop(_SUBST_PATH, None)
+                if out is not None and p[1] == "<":
+                    ctx.g.created[_SUBST_PATH] = out    # bash <(cmd) runs the output of cmd
             else:
                 ctx.g.add("unresolved", "nesting", "process substitution too deep")
-            vals = ["/dev/fd/63"]
+            vals = [_SUBST_PATH]
         else:
             vals = [UNK]
         if over:
@@ -1783,12 +1832,43 @@ def h_shift(argv, ctx, stdin, piped):
     return None
 
 
+# Commands that leave inherited input alone, run others that are tracked themselves, or read all of it.
+_KEEPS_INPUT = {"echo", "printf", "cd", "chdir", "pushd", "popd", "pwd", "set", "shopt", "export", "declare", "typeset",
+                "local", "readonly", "unset", "true", "false", ":", "test", "[", "[[", "mkdir", "rmdir", "touch", "rm",
+                "cp", "mv", "ln", "chmod", "ls", "date", "sleep", "basename", "dirname", "realpath", "eval", "source",
+                ".", "exit", "return", "trap", "umask", "shift", "cat", "tee", "xargs"}
+
+
 def dispatch(argv, ctx, stdin=None, piped=False):
     ctx.g.tick()
     while argv and argv[0] == "":
         argv = argv[1:]
     if not argv:
         return None
+    saved = ctx.stdin
+    own = stdin is not None or piped
+    if own:
+        ctx.stdin = _Stdin(stdin)
+    try:
+        return _dispatch(argv, ctx, stdin, piped)
+    finally:
+        if not own and saved is not None and _cmdname(argv[0]) not in _KEEPS_INPUT and argv[0] not in ctx.funcs:
+            saved.used = True
+        ctx.stdin = saved
+
+
+def _inherited(h, argv, ctx):
+    """Text a command without a pipe or redirect reads from the input of its script, or None. Shells and
+    interpreters get all of it to judge as code; a command that passes it on only gets it while it is exact."""
+    s = ctx.stdin
+    if s is None or s.text is None or (len(argv) == 2 and argv[1] in ("--version", "--help", "-V")):
+        return None
+    if h in (h_sh, h_wsl, h_cmd, h_powershell, h_python, h_node):
+        return s.text
+    return s.text if h in (h_cat, h_tee, h_xargs) and not s.used else None
+
+
+def _dispatch(argv, ctx, stdin, piped):
     a0 = argv[0]
     if UNK in a0:
         return None
@@ -1807,6 +1887,8 @@ def dispatch(argv, ctx, stdin=None, piped=False):
         if "/" not in a0 and "\\" not in a0 or not (st == "path" and (ctx.g.allowed(p) or p in ctx.g.created)):
             h = HANDLERS[name[:-4]]
     if h is not None:
+        if stdin is None and not piped:
+            stdin = _inherited(h, argv, ctx)
         return h(argv, ctx, stdin, piped)
     if "/" in a0 or "\\" in a0 or re.search(r"\.(sh|bash|py|ps1|js|mjs|cjs|rb|pl|php|bat|cmd)$", name):
         scan_script(a0, argv, ctx, None, stdin)
@@ -1848,29 +1930,38 @@ def _scan_state(ctx):
     """Everything besides the code itself that can change what a script writes. A script is skipped as already
     scanned only when all of it is the same: the same file run again with another argument, folder, variable or
     rewritten helper file can write somewhere else. depth > 6 gives a recursive script one more pass."""
-    return (ctx.depth > 6,) + tuple(_frozen(v) for v in (ctx.cwd, ctx.shell, ctx.wsl, ctx.native, ctx.venv, ctx.dirs,
+    inp = (ctx.stdin.text, ctx.stdin.used) if ctx.stdin is not None else None
+    return (ctx.depth > 6, _frozen(inp)) + tuple(_frozen(v) for v in (ctx.cwd, ctx.shell, ctx.wsl, ctx.native, ctx.venv, ctx.dirs,
                                                          ctx.env, ctx.psvars, ctx.funcs, ctx.active, ctx.g.created))
 
 
 def scan_script(path, argv, ctx, lang=None, stdin=None, share=False):
     g = ctx.g
-    st, p = ctx.resolve(path)
-    if st != "path":
-        return
-    content = _script_content(g, p)
+    own = path in _STDIN_PATHS   # bash /dev/stdin: the input is the script, so the script has none left to read
+    if own:
+        p, content = path, ctx.stdin.text if ctx.stdin is not None else None
+    elif path == _SUBST_PATH:
+        p, content = path, g.created.get(path)
+    else:
+        st, p = ctx.resolve(path)
+        if st != "path":
+            return
+        content = _script_content(g, p)
     if content is None:
         return
     if share:
         # `source file` runs in the caller's shell: variables, functions and cd carry over.
         if not ctx.deeper():
             return
-        old = (ctx.argv, ctx.script)
+        old = (ctx.argv, ctx.script, ctx.stdin)
         ctx.argv, ctx.script = list(argv), p
+        if own:
+            ctx.stdin = None
         ctx.depth += 1
         try:
             run_bash_text(content, ctx)
         finally:
-            ctx.argv, ctx.script = old
+            ctx.argv, ctx.script, ctx.stdin = old
             ctx.depth -= 1
         return
     key = (p, lang, _frozen(argv), _frozen(content)) + _scan_state(ctx)
@@ -1898,7 +1989,7 @@ def scan_script(path, argv, ctx, lang=None, stdin=None, share=False):
             lang = "php"
         else:
             lang = "bash"
-    sctx = ctx.child(script=p, argv=list(argv))
+    sctx = ctx.child(script=p, argv=list(argv), stdin=None if own else ctx.stdin)
     label = "script " + show(_basename(path))
     if lang == "python":
         analyze_python(content, sctx, list(argv), p, label)
@@ -1946,7 +2037,7 @@ def h_printf(argv, ctx, stdin, piped):
 
 def h_cat(argv, ctx, stdin, piped):
     files = [a for a in argv[1:] if not a.startswith("-") or a == "-"]
-    if not files or files == ["-"]:
+    if not files or files == ["-"] or (len(files) == 1 and files[0] in _STDIN_PATHS):
         return stdin
     if len(files) == 1:
         st, p = ctx.resolve(files[0])
@@ -2016,15 +2107,22 @@ def h_unset(argv, ctx, stdin, piped):
 
 def h_read(argv, ctx, stdin, piped):
     opts, pos = gnu(argv[1:], short_val="adpntuNi")
-    first = None
-    if stdin is not None and UNK not in stdin:
-        first = stdin.replace("\0", "\n").split("\n", 1)[0].strip()
+    vals = None
+    inherited = stdin is None and not piped and ctx.stdin is not None
+    text = ctx.stdin.text if inherited else stdin
+    if text is not None and UNK not in text and len(pos) == 1:
+        # In a loop, or after another read, the variable can hold any of the lines.
+        lines = [x.strip() for x in text.replace("\0", "\n").rstrip("\n").split("\n")]
+        vals = _cap([x for x in lines if x] or lines[:1])
+        if inherited:
+            # which part is left is not known, so the value also stays unknown: a path from it still blocks
+            vals = _cap(vals + [UNK]) if not has(opts, "d", "n", "N", "u", "a") else [UNK]
     for k, v in opts:
         if k == "a" and v:
             ctx.env[v] = [UNK]
-    for j, nm in enumerate(pos):
-        if first is not None and len(pos) == 1:
-            ctx.env[nm] = [first]
+    for nm in pos:
+        if vals is not None:
+            ctx.env[nm] = list(vals)
         else:
             ctx.env[nm] = [UNK]
     return None
@@ -3339,7 +3437,7 @@ def h_sh(argv, ctx, stdin, piped):
         scan_script(args[i], args[i:], ctx, "bash")
         return None
     if stdin is not None:
-        run_bash_text(stdin, ctx.child(argv=[name] + args[i:], script=name))
+        run_bash_text(stdin, ctx.child(argv=[name] + args[i:], script=name, stdin=None))
     return None
 
 
@@ -3384,6 +3482,7 @@ def h_wsl(argv, ctx, stdin, piped):
     wctx = ctx.child(wsl=True, cwd=cwd, argv=None)
     if not rest:
         if stdin is not None:
+            wctx.stdin = None
             run_bash_text(stdin, wctx)
         return None
     if exec_mode:
@@ -3406,7 +3505,7 @@ def h_cmd(argv, ctx, stdin, piped):
             break
     if line is None:
         if stdin is not None and ctx.deeper():
-            analyze_cmd(stdin, ctx.child(shell="cmd"))
+            analyze_cmd(stdin, ctx.child(shell="cmd", stdin=None))
         return None
     if line.startswith('"'):
         k = line.rfind('"')
@@ -3495,7 +3594,7 @@ def h_powershell(argv, ctx, stdin, piped):
         else:
             return None
     if ctx.deeper():
-        analyze_ps(text, ctx.child(shell="ps", cwd=cwd))
+        analyze_ps(text, ctx.child(shell="ps", cwd=cwd, stdin=None if text is stdin else ctx.stdin))
     return None
 
 
@@ -3554,7 +3653,7 @@ def h_python(argv, ctx, stdin, piped):
         a = args[i]
         if a == "-":
             if stdin is not None:
-                analyze_python(stdin, ctx, ["-"] + args[i + 1:], None, "python stdin")
+                analyze_python(stdin, ctx.child(depth=ctx.depth, stdin=None), ["-"] + args[i + 1:], None, "python stdin")
             return None
         if a == "--":
             i += 1
@@ -3590,7 +3689,7 @@ def h_python(argv, ctx, stdin, piped):
         scan_script(args[i], args[i:], ctx, "python")
         return None
     if stdin is not None:
-        analyze_python(stdin, ctx, [""], None, "python stdin")
+        analyze_python(stdin, ctx.child(depth=ctx.depth, stdin=None), [""], None, "python stdin")
     return None
 
 
@@ -3696,7 +3795,7 @@ def h_node(argv, ctx, stdin, piped):
             return None
         if a == "-":
             if stdin is not None:
-                scan_js(stdin, ctx, ["node"] + args[i + 1:], None, name + " stdin")
+                scan_js(stdin, ctx.child(depth=ctx.depth, stdin=None), ["node"] + args[i + 1:], None, name + " stdin")
             return None
         if a in valopts:
             i += 2
@@ -3708,7 +3807,7 @@ def h_node(argv, ctx, stdin, piped):
     if i < len(args):
         scan_script(args[i], args[i:], ctx, "js")
     elif stdin is not None:
-        scan_js(stdin, ctx, ["node"], None, name + " stdin")
+        scan_js(stdin, ctx.child(depth=ctx.depth, stdin=None), ["node"], None, name + " stdin")
     return None
 
 
@@ -5922,9 +6021,27 @@ def _parse_python(g, src, *where):
     return g.trees[key]
 
 
+class _InputUnk(str):
+    """UNK for a Python value that is the program's standard input or a part of it. It reads as unknown
+    everywhere, except that exec() and child processes run the text of the input."""
+
+
+_IN = ("s", _InputUnk(UNK), False)
+
+
+def _isin(v):
+    return _isstr(v) and isinstance(v[1], _InputUnk)
+
+
+def _reads_input(code, ctx):
+    if ctx.stdin is not None and re.search(r"\bstdin\b|\binput\s*\(|\b(?:open|readFileSync)\s*\(\s*0", code):
+        ctx.stdin.used = True
+
+
 def analyze_python(code, ctx, argv=None, script=None, label="python"):
     if _too_big(code, ctx):
         return
+    _reads_input(code, ctx)
     if not code or not code.strip():
         return
     if not ctx.deeper():
@@ -6456,6 +6573,8 @@ class _Py:
             d[1].append((args[0] if _isstr(args[0]) else None, args[1]))
 
     def elem(self, it):
+        if _isin(it):
+            return it
         if isinstance(it, tuple) and it and it[0] == "d":
             it = ("l", [k for k, _ in it[1]])
         if isinstance(it, tuple) and it and it[0] == "l":
@@ -6639,6 +6758,8 @@ class _Py:
             return ("s", ".", False)
         if q == "os.environ":
             return ("o", "environ", None)
+        if q in ("sys.stdin", "sys.__stdin__") or _isin(base):
+            return _IN
         if q == "sys.argv":
             return ("l", [("s", x, False) for x in self.argv])
         if isinstance(base, tuple) and base and base[0] == "i":
@@ -6992,7 +7113,7 @@ class _Py:
         if q in ("os.system", "os.popen", "subprocess.getoutput", "subprocess.getstatusoutput", "os.startfile",
                  "asyncio.create_subprocess_shell", "commands.getoutput"):
             c = A(args, kw, 0, "cmd", "command")
-            self.shell(c, None)
+            self.shell(c, None, None, self.ctx.stdin)
             return
         if q in ("subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output",
                  "subprocess.Popen", "asyncio.create_subprocess_exec", "os.execv", "os.execve", "os.execvp",
@@ -7017,10 +7138,16 @@ class _Py:
             env = kw.get("env")
             if q.startswith(("os.execve", "os.execle", "os.spawnve", "os.spawnle", "os.execvpe", "os.spawnvpe")):
                 env = args[-1] if args else U
+            inp = self.ctx.stdin
+            if "input" in kw:
+                v = kw["input"]
+                inp = _Stdin(self.input_text() if _isin(v) else v[1] if _isstr(v) else None)
+            elif "stdin" in kw and not _isin(kw["stdin"]):
+                inp = _Stdin(None)
             if shell or _isstr(c):
-                self.shell(c, cwd, env)
+                self.shell(c, cwd, env, inp)
             else:
-                self.argv_run(c, cwd, env)
+                self.argv_run(c, cwd, env, inp)
             return
         if q in ("exec", "eval", "compile", "builtins.exec"):
             c = A(args, kw, 0, "source")
@@ -7028,6 +7155,9 @@ class _Py:
                 if q != "compile":
                     self._run_file(("s", c[1], True), "exec")
                 return
+            if _isin(c) and q != "compile" and self.input_text():
+                analyze_python(self.input_text(), self.ctx.child(depth=self.ctx.depth, cwd=self.cwd, stdin=None),
+                               self.argv, self.script, self.label + " (code from stdin)")
             if _isstr(c) and UNK not in c[1]:
                 analyze_python(c[1], self.ctx.child(depth=self.ctx.depth, cwd=self.cwd), self.argv, self.script,
                                self.label)
@@ -7094,30 +7224,56 @@ class _Py:
             cctx.env[k] = vals(v)
         return cctx
 
-    def shell(self, c, cwd, env=None):
+    def input_text(self):
+        return self.ctx.stdin.text if self.ctx.stdin is not None else None
+
+    def shell(self, c, cwd, env=None, inp=None):
         if not self.ctx.deeper():
             return
         if isinstance(c, tuple) and c and c[0] == "m":
             for x in c[1]:
-                self.shell(x, cwd, env)
+                self.shell(x, cwd, env, inp)
             return
         if _isstr(c):
-            run_bash_text(c[1], self._child_ctx(cwd, env))
+            cctx = self._child_ctx(cwd, env)
+            cctx.stdin = inp
+            run_bash_text(c[1], cctx)
+            if _isin(c) and self.input_text():
+                cctx = self._child_ctx(cwd, env)
+                cctx.stdin = None
+                run_bash_text(self.input_text(), cctx)
         elif isinstance(c, tuple) and c and c[0] == "l":
-            self.argv_run(c, cwd, env)
+            self.argv_run(c, cwd, env, inp)
 
-    def argv_run(self, c, cwd, env=None):
+    def argv_run(self, c, cwd, env=None, inp=None):
         if not (isinstance(c, tuple) and c and c[0] == "l"):
             return
         if not self.ctx.deeper():
             return
-        argv = [x[1] if _isstr(x) else UNK for x in c[1]]
-        dispatch(argv, self._child_ctx(cwd, env))
+        argvs = [[x[1] if _isstr(x) else UNK for x in c[1]]]
+        if self.input_text() and any(_isin(x) for x in c[1]):
+            argvs.append([self.input_text() if _isin(x) else a for x, a in zip(c[1], argvs[0])])
+        for argv in argvs:
+            cctx = self._child_ctx(cwd, env)
+            cctx.stdin = inp
+            dispatch(argv, cctx)
 
     # -- values
     def value(self, n, q, recv, meth, args, kw):
         A = self.arg
         a0 = A(args, kw, 0, "path", "a")
+        if (meth and _isin(recv)) or q in ("input", "fileinput.input") or (q or "").startswith("sys.stdin."):
+            return _IN
+        if q in ("open", "io.open", "os.fdopen") and n.args and (
+                (isinstance(n.args[0], self.ast.Constant) and n.args[0].value == 0) or
+                (_isstr(a0) and a0[1] in _STDIN_PATHS)):
+            return _IN
+        if meth in ("read_text", "read_bytes") and _isstr(recv) and recv[1] in _STDIN_PATHS:
+            return _IN
+        if q == "compile" and _isin(a0 if a0 is not None else kw.get("source")):
+            return _IN
+        if meth in ("encode", "decode") and _isstr(recv):
+            return recv
         if q in ("os.path.join", "posixpath.join", "ntpath.join"):
             return self.multi(lambda *xs: ("s", _pyjoin([x[1] if _isstr(x) else UNK for x in xs]), True), args) \
                 if args else U
@@ -7745,9 +7901,40 @@ def _js_follow(code, ctx, argv, script, label):
             break
 
 
+_JS_STDIN = re.compile(r"(?:[\w$]+\s*\.\s*)*readFileSync\s*\(\s*(?:0|(['\"])/dev/stdin\1|process\s*\.\s*stdin\s*\.\s*fd)\s*[,)]")
+
+
+def _js_isin(e, code, depth=0):
+    """True for readFileSync(0) with any methods called on it, and for a variable set to that once."""
+    e = e.strip()
+    if _JS_STDIN.match(e):
+        return True
+    m = re.match(r"([A-Za-z_$][\w$]*)\s*(?:\.\s*(?:toString|trim|trimEnd)\s*\([^()]*\)\s*)*$", e)
+    if not m or depth > 3:
+        return False
+    decl = list(re.finditer(r"(?:const|let|var)\s+" + re.escape(m.group(1)) + r"\s*=\s*", code))
+    return len(decl) == 1 and _js_isin(_until_stmt_end(code, decl[0].end()), code, depth + 1)
+
+
+def _js_child_input(rest, code, ctx, argv, script):
+    """Standard input of a child process: the parent's with stdio "inherit", the input option, else none."""
+    for a in rest:
+        a = a.strip()
+        if not (a.startswith("{") and a.endswith("}")):
+            continue
+        for item in _split_top(a[1:-1], ","):
+            k, _, v = item.partition(":")
+            if k.strip().strip("'\"") == "input":
+                return ctx.stdin if _js_isin(v, code) else _Stdin(js_eval(v, code, ctx, argv, script))
+        if "inherit" in a:
+            return ctx.stdin
+    return None
+
+
 def scan_js(code, ctx, argv, script, label):
     if _too_big(code, ctx):
         return
+    _reads_input(code, ctx)
     if not code or not ctx.deeper():
         return
     code = re.sub(r"\[\s*(['\"])([A-Za-z_$][\w$]*)\1\s*\]", r".\2", code)   # fs['writeFileSync'] is fs.writeFileSync
@@ -7783,14 +7970,17 @@ def scan_js(code, ctx, argv, script, label):
         if not args:
             continue
         first = js_eval(args[0], code, ctx, argv, script)
+        if first is None and _js_isin(args[0], code) and ctx.stdin is not None and ctx.stdin.text:
+            run_bash_text(ctx.stdin.text, ctx.child(stdin=None))
         if first is None:
             continue
+        inp = _js_child_input(args[1:], code, ctx, argv, script)
         if m.group(1).startswith(("spawn", "execFile")) and len(args) > 1 and args[1].strip().startswith("["):
             items = _split_top(args[1].strip()[1:-1], ",")
             sub = [first] + [js_eval(x, code, ctx, argv, script) or UNK for x in items if x.strip()]
-            dispatch(sub, ctx.child())
+            dispatch(sub, ctx.child(stdin=inp))
         else:
-            run_bash_text(first, ctx.child())
+            run_bash_text(first, ctx.child(stdin=inp))
 
 
 def _simple_eval(e, code, ctx, argv, lang, depth=0):
