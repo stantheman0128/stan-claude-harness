@@ -2,7 +2,7 @@
 it happens. skill-suggest.py matches prompt keywords; this hook looks at tool calls.
 
 PreToolUse, outward text (gh pr/issue/release text, gh api comment bodies, email, Slack, GitHub MCP writes):
-  CLAUDE.md section 6 says outward text goes through humanizer first. If neither humanizer
+  CLAUDE.md section 1 sends formal outward text through humanizer. If neither humanizer
   nor humanizer-zh-tw was loaded in this session, deny the call once per session per kind,
   with a reason that says how to proceed. The retry passes, so a call that is not prose,
   or text already checked by hand, is never stuck.
@@ -244,7 +244,7 @@ def main():
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": (
-                "對外文字送出前要先過 humanizer（CLAUDE.md §6）：英文載 Skill(humanizer)，"
+                "對外文字送出前要先過 humanizer（CLAUDE.md §1「對外正式稿件」）：英文載 Skill(humanizer)，"
                 "中文載 Skill(humanizer-zh-tw)，改好再重送。如果這次送的不是對外散文，"
                 "或文字已經人工確認過，直接重跑同一個呼叫就會放行；這個提醒每個 session 每類只擋一次。"),
         }})
@@ -265,7 +265,7 @@ def main():
         emit({"hookSpecificOutput": {
             "hookEventName": event,
             "additionalContext": (
-                "git 回報 merge/rebase 衝突。依 CLAUDE.md §1，卡在衝突時先載 "
+                "git 回報 merge/rebase 衝突。先載 "
                 "Skill(resolving-merge-conflicts) 再處理，不要直接手改衝突標記。"),
         }})
 
