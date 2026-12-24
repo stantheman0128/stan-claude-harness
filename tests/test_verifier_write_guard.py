@@ -4,15 +4,20 @@ The guard only judges a command string, nothing here is executed. Every case run
 command: a first harmless run must not hide what the second run writes. CONTEXT: until 2026-12-24 a script was
 scanned once per command, whatever its arguments, cwd, environment or helper files were the second time.
 """
+import concurrent.futures
 import importlib.util
+import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOK = os.environ.get("WRITE_GUARD_HOOK") or os.path.join(ROOT, "hooks", "verifier_write_guard.py")
+RUN = os.path.join(ROOT, "hooks", "run_verifier_write_guard.py")
 spec = importlib.util.spec_from_file_location("write_guard", HOOK)
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
@@ -243,6 +248,75 @@ class ScriptInput(Judge):
 
     def test_shell_code_on_input_does_not_feed_itself(self):
         self.check("allow", "bash <<'EOS'\nbash\ncat\neval \"$(cat)\"\nEOS\n")
+
+
+class Observe(Judge):
+    """--observe records what would have been blocked and never blocks (CONTEXT: trial run before enabling)."""
+
+    def hook(self, raw, *args, script=RUN, **env):
+        full = dict(os.environ, USERPROFILE=self.dir, HOME=self.dir, **env)
+        r = subprocess.run([sys.executable, "-I", script, *args], input=raw, capture_output=True, env=full, timeout=20)
+        return r.returncode, r.stdout, r.stderr
+
+    def event(self, command, **kw):
+        return json.dumps(dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_type": "verifier",
+                                "session_id": "s1", "cwd": PROJECT, "tool_input": {"command": command}}, **kw)).encode()
+
+    def log(self):
+        path = self.dir + "/.claude/state/verifier-write-guard.jsonl"
+        if not os.path.exists(path):
+            return []
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(x) for x in f]
+
+    def test_would_block_is_recorded_and_passes(self):
+        command = "echo 測試 > " + BAD
+        self.assertEqual(self.hook(self.event(command), "--observe"), (0, b"", b""))
+        [e] = self.log()
+        self.assertEqual((e["verdict"], e["command"], e["cwd"], e["session"]), ("block", command, PROJECT, "s1"))
+        self.assertIn("zz-guard-test.txt", e["reason"])
+
+    def test_allowed_command_is_counted_without_its_text(self):
+        self.assertEqual(self.hook(self.event("git status"), "--observe"), (0, b"", b""))
+        [e] = self.log()
+        self.assertEqual(e["verdict"], "allow")
+        self.assertNotIn("command", e)
+        self.assertGreaterEqual(e["ms"], 0)
+
+    def test_bad_input_and_internal_errors_pass(self):
+        for raw in (b"", b"not json", b"[]", self.event(None), self.event(5)):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.hook(raw, "--observe"), (0, b"", b""))
+        self.assertEqual({e["verdict"] for e in self.log()}, {"block"})
+
+    def test_unwritable_log_passes(self):
+        with open(self.dir + "/.claude", "w") as f:
+            f.write("a file where the folder should be")
+        self.assertEqual(self.hook(self.event("echo x > " + BAD), "--observe"), (0, b"", b""))
+
+    def test_other_agents_are_not_recorded(self):
+        self.assertEqual(self.hook(self.event("echo x > " + BAD, agent_type="executor"), "--observe"), (0, b"", b""))
+        self.assertEqual(self.log(), [])
+
+    def test_without_the_flag_it_still_blocks(self):
+        for script in (RUN, HOOK):
+            code, _, err = self.hook(self.event("echo x > " + BAD), script=script)
+            self.assertEqual(code, 2)
+            self.assertIn(b"blocked", err)
+        self.assertEqual(self.log(), [])
+
+    def test_parallel_commands_all_leave_a_record(self):
+        with concurrent.futures.ThreadPoolExecutor(6) as pool:
+            done = list(pool.map(lambda i: self.hook(self.event("echo %d > %s" % (i, BAD)), "--observe"), range(48)))
+        self.assertEqual(set(done), {(0, b"", b"")})
+        self.assertEqual({e["command"] for e in self.log()}, {"echo %d > %s" % (i, BAD) for i in range(48)})
+
+    def test_a_guard_that_does_not_load(self):
+        run = shutil.copy(RUN, self.dir)
+        self.script("verifier_write_guard.py", "this is not python\n")
+        self.assertEqual(self.hook(self.event("echo x > " + BAD), "--observe", script=run), (0, b"", b""))
+        self.assertEqual(self.hook(self.event("git status"), script=run)[0], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

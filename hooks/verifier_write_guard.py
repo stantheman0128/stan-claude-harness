@@ -1,9 +1,15 @@
 """PreToolUse guard: keeps the verifier subagent's shell commands from writing outside temp.
 
-Register it in the verifier agent's frontmatter as a PreToolUse hook on Bash|PowerShell|Monitor,
-exec form, `-I`, timeout 5, onFailure: block. Every verifier shell command passes through it, so a
+Register run_verifier_write_guard.py in the verifier agent's frontmatter as a PreToolUse hook on
+Bash|PowerShell|Monitor, exec form, `-I`, timeout 5, onFailure: block. It loads this file as a module,
+so that Python keeps the compiled code; compiling it for every command takes 0.1 to 0.4 s. Every verifier shell command passes through it, so a
 false positive costs as much as a miss: commands that read, run tests or builds, or write scratch
 files must pass.
+
+Observe mode (`--observe` after the script path, onFailure: continue): nothing is blocked. The
+hook always exits 0 without output, also on bad input or an internal error, and appends one JSON
+line per judged command to ~/.claude/state/verifier-write-guard.jsonl: time, verdict, milliseconds,
+session, agent, tool, and for a command that would have been blocked the reason, folder and text.
 
 Threat model
   The agent is honest but may be mis-instructed or over-helpful: it decides to "just fix it"
@@ -170,6 +176,9 @@ COMBO_CAP = 16           # argument combinations per simple command; more reads 
 LOG_NAME = "claude-verifier-write-guard.log"
 LOG_MAX_BYTES = 1 << 20
 LOG_ENTRY_MAX = 64 * 1024
+OBSERVE_LOG = ".claude/state/verifier-write-guard.jsonl"   # under the home folder; not in git
+LOCK_WAIT_S = 0.5
+OBSERVE_TEXT_MAX = 8000  # characters of a command kept in the observe log
 _T0 = time.monotonic()
 
 UNK = "\x00"   # unknown text: may contain "/", may be absolute
@@ -8267,15 +8276,20 @@ def _message(g):
     return "\n".join(lines)
 
 
+def _is_judged(data):
+    """The hook input is about a shell command of the verifier, or does not say what it is about."""
+    tool, agent = data.get("tool_name"), data.get("agent_type")
+    if tool is not None and tool not in GUARDED_TOOLS:
+        return False
+    return agent is None or (isinstance(agent, str) and agent.lower() == GUARDED_AGENT)
+
+
 def decide(data, deadline=None):
     """Return (exit_code, message). Pure function of the parsed hook input (and the deadline)."""
     if not isinstance(data, dict):
         return 2, "verifier write guard: hook input is not a JSON object; blocked to stay safe."
     tool = data.get("tool_name")
-    if tool is not None and tool not in GUARDED_TOOLS:
-        return 0, ""
-    agent = data.get("agent_type")
-    if agent is not None and not (isinstance(agent, str) and agent.lower() == GUARDED_AGENT):
+    if not _is_judged(data):
         return 0, ""
     ti = data.get("tool_input")
     if not isinstance(ti, dict):
@@ -8347,16 +8361,80 @@ def _log(kind, detail, command):
         entry = "%s %s %s\n  command: %r\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), kind, (detail or "")[:4000],
                                                  (command or "")[:400])
         data = entry.encode("utf-8", "replace")[:LOG_ENTRY_MAX - 1]
-        data = data if data.endswith(b"\n") else data + b"\n"
-        try:
-            if os.path.getsize(path) + len(data) > LOG_MAX_BYTES:   # rotate first: no file passes LOG_MAX_BYTES
-                os.replace(path, path + ".1")
-        except OSError:
-            pass
-        with open(path, "ab") as f:
-            f.write(data)
+        _append(path, data if data.endswith(b"\n") else data + b"\n")
     except Exception:
         pass
+
+
+def _append(path, data):
+    """Add one entry. Hooks of parallel commands write at the same time, and appending is not atomic on Windows,
+    so each holds a lock file meanwhile. After LOCK_WAIT_S it writes anyway: a damaged entry beats a slow command."""
+    with open(path + ".lock", "ab") as lock:
+        unlock = _lock(lock)
+        try:
+            try:
+                if os.path.getsize(path) + len(data) > LOG_MAX_BYTES:   # rotate first: no file passes LOG_MAX_BYTES
+                    os.replace(path, path + ".1")
+            except OSError:
+                pass
+            with open(path, "ab") as f:
+                f.write(data)
+        finally:
+            unlock()
+
+
+def _lock(f):
+    try:
+        import msvcrt
+    except ImportError:
+        return lambda: None   # elsewhere O_APPEND writes do not overlap
+    end = time.monotonic() + LOCK_WAIT_S
+    while True:
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            break
+        except OSError:
+            if time.monotonic() > end:
+                return lambda: None
+            time.sleep(0.005)
+
+    def unlock():
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    return unlock
+
+
+def observe():
+    """Judge the command like main(), write the verdict to OBSERVE_LOG, and let the command run."""
+    import json
+    data, verdict, reason = None, "block", ""
+    try:
+        raw = _read_stdin()
+        try:
+            data = json.loads(raw.decode("utf-8", "replace"))
+        except ValueError:
+            reason = "hook input is empty or not valid JSON"
+        else:
+            if isinstance(data, dict) and not _is_judged(data):
+                return
+            code, msg = decide(data, _T0 + TIME_BUDGET_S)
+            verdict, reason = ("block", msg) if code == 2 else ("allow", "")
+    except Exception:
+        import traceback
+        verdict, reason = "error", traceback.format_exc()
+    d = data if isinstance(data, dict) else {}
+    entry = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": verdict,
+             "ms": round((time.monotonic() - _T0) * 1000), "session": d.get("session_id"), "agent": d.get("agent_id"),
+             "tool": d.get("tool_name")}
+    if verdict != "allow":
+        ti = d.get("tool_input")
+        command = ti.get("command") if isinstance(ti, dict) else None
+        entry.update(cwd=d.get("cwd"), reason=reason[-4000:],
+                     command=command[:OBSERVE_TEXT_MAX] if isinstance(command, str) else command)
+    path = os.path.join(os.path.expanduser("~"), *OBSERVE_LOG.split("/"))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _append(path, (json.dumps(entry, ensure_ascii=False) + "\n").encode("utf-8", "replace"))
 
 
 def main():
@@ -8394,9 +8472,19 @@ def main():
     return code
 
 
-if __name__ == "__main__":
+def cli(args):
+    """Exit code of the hook. run_verifier_write_guard.py calls this too."""
+    if "--observe" in args:
+        try:
+            observe()
+        except BaseException:
+            pass     # observing never gets in the way of the command
+        return 0
     try:
-        rc = main()
+        return main()
     except BaseException:
-        rc = 2
-    sys.exit(rc)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))

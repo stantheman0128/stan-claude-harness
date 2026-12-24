@@ -12,7 +12,7 @@ hooks:
       hooks:
         - type: command
           command: "C:/Python313/pythonw.exe"
-          args: ["-I", "C:/Users/stans/.claude/hooks/verifier_write_guard.py", "--observe"]
+          args: ["-I", "C:/Users/stans/.claude/hooks/run_verifier_write_guard.py", "--observe"]
           timeout: 5
           onFailure: continue
 ---
