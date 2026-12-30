@@ -7,7 +7,7 @@ description: 當使用者要叫 Dots、Dot、ChatGPT Dots 做事或協作時使�
 
 在 chiao-base 上把工作交給 ChatGPT Dot。程式在 `D:\Users\stans\Projects\dots-bridge`。用 `py -3`。repo 是 `https://github.com/stantheman0128/dots-bridge.git`。先 `cd` 到那個目錄再下指令。標準輸出是 JSON。
 
-席位一共 6 個，所有工作共用。新工作最多約 15 分鐘才會被接手。
+席位一共 6 個，所有工作共用。Dot 的檢查間隔在 5 到 60 分鐘。有佇列時是 5，沒有佇列也沒有 hint 時通常是 15。
 
 ## 選 effort
 
@@ -29,9 +29,12 @@ py -3 dots_bridge.py --repo https://github.com/stantheman0128/dots-bridge.git su
 py -3 dots_bridge.py --repo https://github.com/stantheman0128/dots-bridge.git wait --job <job_id> --timeout 10800
 py -3 dots_bridge.py --repo https://github.com/stantheman0128/dots-bridge.git result --job <job_id> --dest .\out
 py -3 dots_bridge.py --repo https://github.com/stantheman0128/dots-bridge.git cancel --job <job_id>
+py -3 dots_bridge.py --repo https://github.com/stantheman0128/dots-bridge.git hint --caller claude-code --next-submit-in 20
 ```
 
 `--caller` 用 `claude-code` 或 `codex`。`--input` 可重複。任務正文用檔名指稱輸入檔。`wait` 的 timeout 要蓋過接手時間加工作時間。`status`、`wait`、`result`、`cancel` 會先把 Dot 的認領分支套回 `main`。Dot 自己不跑這些指令，也不寫 `main`。
+
+單次派工時，如果預計很快還會再送工作，先用 `hint --next-submit-in` 或 `--next-submit-at` 留下預計時間。沒有急的下一筆就不要留。`submit` 會清掉這個 caller 的 hint。`--clear` 可以手動清掉。
 
 ## 多輪自主協作
 
@@ -53,6 +56,7 @@ py -3 dots_loop.py stop D:\Users\stans\Projects\dots-loops\<名稱>
 - 席位 1 到 6。輪數看 `max_rounds`。截止時間看 `deadline`。
 - 停止：`py -3 dots_loop.py stop <資料夾>`。要取消進行中的 Dot 工作才加 `--cancel`。
 - 協調者可以在 `decision.json` 用 `next_seats` 與 `next_effort` 逐輪調整。沒有要改就不要填。
+- `decision.json` 可選填 `next_submit_eta_minutes`（0 到 10080 的整數）。有填時，下一輪驗收 Dot 結果之前用它當預計再送件的分鐘數。沒填就用過去耗時的中位數，還沒有歷史就用 10。迴圈停止或完成時會清掉這筆 hint。
 
 ## 不要做
 
