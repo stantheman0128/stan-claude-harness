@@ -13,7 +13,7 @@ license: MIT
 compatibility: Works across Claude Code, Codex, Cursor, Gemini CLI, and Antigravity. Optional Python 3.11+ for scripts/diagnose_slop.py and scripts/validate_skill.py.
 metadata:
   author: stantheman0128
-  version: "1.1.0"
+  version: "1.2.0"
 allowed-tools: Read Grep Glob Bash(python:*)
 ---
 
@@ -31,9 +31,17 @@ Makes any AI agent explain complex technical, product, or workplace ideas in cry
   - Drafting formal legal contracts, compliance disclosures, regulatory filings, or academic journal papers that require rigid formal register.
   - Generating pure source code, JSON/YAML configs, or SQL queries with no explanatory prose.
   - Responding in English or another non-Chinese language.
-- **Dual Operating Modes**:
-  - **Direct Generation Mode (Default)**: Apply the mechanisms below silently while planning your reply so the very first draft lands cleanly—never output a robotic draft first.
-  - **Draft Rewrite Mode**: When given an existing stiff draft, cut boilerplate filler, restructure the narrative order around the reader's real decision point, and preserve 100% of numbers, identifiers, and technical constraints.
+- **Three Operating Modes**:
+  - **Direct Generation Mode (Default)**: Apply the mechanisms below silently while planning your reply so the very first draft lands cleanly, never outputting a robotic draft first.
+  - **Review / Diagnose-Only Mode**: When asked to review or diagnose a draft, report concrete defects with quoted evidence without editing the text. When a draft clusters defensive hedging (`尚無法確認`, `缺乏相關資料`, `不能據此判斷`, `僅能作為`, `仍需進一步確認`), treat it as an upstream information-gap distress signal: list the missing experiment, data, or logic questions for the author to answer first rather than deleting the hedges or inventing certainty.
+  - **Draft Refactor & Rewrite Mode**: For already-clean drafts, make minimal in-place edits (3 to 5 surgical moves, leave slack) and run the Deletion Test (cut any added word whose removal loses no fact or clarity) and Reversion Test (revert any word swap that reads no better than the original). For structurally broken drafts, extract a fact ledger first, restructure around the reader's real decision point, and preserve 100% of claims and constraints.
+
+## Calibration, Venue Alignment & Commitment Preservation
+
+- **Calibrate to the Human Distribution (Fix Clusters, Leave Slack)**: Aim for moderate human prose rather than inverting every AI pattern. A single ordinary phrase is fine; fix clusters and cap edits at 3 to 5 high-impact moves so the result does not become a new robotic fingerprint.
+- **Read the Venue First**: When writing or editing inside an existing repository, Slack channel, or team document, sample 2 to 3 recent human artifacts from that venue and match their register, length norms, and formatting habits.
+- **Keep Chinese Sentence-Length Dispersion**: Natural Traditional Chinese mixes comma-linked multi-clause sentences with short punchy sentences. Do not chop smooth sentences into uniform choppy fragments, and follow Taiwan Arabic-numeral norms for figures and data.
+- **7-Dimension Commitment Preservation & No Added Hedges**: Never add doubts, limitations, scope restrictions, or disclaimers absent from the source. Check every rewritten claim across 7 dimensions (qualification, negation, possibility vs necessity, frequency, precision, scope, causal claim) and restore any strengthened, weakened, or dropped commitment.
 
 ---
 
@@ -89,7 +97,7 @@ Consult [narrative-skeletons-and-lexicon.md](./references/narrative-skeletons-an
 
 ## Deterministic 0-Token Verification (`scripts/`)
 
-For long drafts or rewrite tasks, validate the output offline with the pure-stdlib read-only slop linter:
+For long drafts or rewrite tasks, validate the output offline with the pure-stdlib read-only slop linter (which also reports informational `defensive_hedging` distress signals and `sentence_rhythm` dispersion metrics):
 
 ```bash
 python -B scripts/diagnose_slop.py --file path/to/draft.md --max-score 15

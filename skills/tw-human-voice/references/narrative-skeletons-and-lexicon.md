@@ -85,3 +85,35 @@ Formal English writing favors nominalization (turning actions into abstract noun
 2. **Preserve 100% Technical Fidelity**: Never drop exact numbers (`NT$199`, `1KB`, `4 天`), API/header names (`JSONB`, `Access-Control-Allow-Origin`), or edge-case conditions while simplifying syntax.
 3. **Use Short Paragraphs When Points Build on Each Other**: Reserve bullet lists for genuine step sequences, side-by-side comparisons, or key points the reader will scan for. Bold labels may mark those points; drop a label that only repeats the item after it.
 4. **No Dashes, No Staged Hooks**: Set asides off with commas, parentheses, or a new sentence. Do not swap a cliché for `講白了`, `說穿了`, or `重點來了`.
+
+---
+
+## 4. Human-Distribution Calibration, Refactor Self-Checks & Defensive-Hedging Radar
+
+### 4.1 Fix Clusters, Leave Slack
+- Human writing sits at moderate values; applying every anti-AI rule at 100% intensity creates a new fingerprint.
+- Treat one isolated pattern as harmless. Act only on clusters, and choose 3 to 5 surgical moves per piece.
+- **Traditional Chinese sentence rhythm**: Keep natural variation between comma-linked multi-clause sentences and short sentences. Avoid chopping fluent prose into uniform choppy fragments. For measurements, counts, dates, and thresholds, prefer Arabic numerals following Taiwanese usage.
+
+### 4.2 Quick Venue Alignment Baseline
+Before editing inside an existing team space, sample 2 to 3 recent human entries from the same venue and match their norms. When none exist, fall back to:
+
+| Venue | Human Baseline |
+| :--- | :--- |
+| PR / issue replies | Answer in sentence 1, cite `file:line`, skip reflex praise, length proportional to stakes |
+| Postmortems / RCA | Blameless toward people, direct about mechanisms, exact timestamps, dead ends, owned actions |
+| Release notes | User impact first, concrete artifact per claim, zero marketing inflation |
+| Technical articles | Open at the real problem, include one real dead end, take one committed stance, attach conditions to numbers |
+
+### 4.3 Refactor Self-Checks & 7-Dimension Commitment Checklist
+When refactoring an existing draft in place:
+1. **Deletion Test**: On every word or clause you added, try deleting it. If no fact or clarity is lost, delete it.
+2. **Reversion Test**: On every phrase you replaced, swap the original back mentally. If the edit is not clearly better, keep the original.
+3. **No Added Hedges**: Never inject doubts, disclaimers, scope restrictions, or caveats that neither the source nor the user stated.
+4. **7-Dimension Claim Audit**: Check every factual claim against its source across: (1) qualification (`僅限`, `唯讀`), (2) negation (`不會`, `不適用`), (3) possibility vs necessity (`推測`, `可能` vs `確定`, `必須`), (4) frequency and caps (`最多 3 次`, `50 筆`), (5) precision (numbers, currency, dates, versions, SHAs), (6) scope (`staging` vs `prod`, existing vs new users), and (7) causal claim (correlation vs causation). Restore any shift.
+
+### 4.4 Defensive-Hedging Distress Signal Protocol
+When a draft (especially academic Results & Discussion or technical evaluations) piles up phrases like `尚無法確認`, `缺乏相關資料`, `不能據此判斷`, `僅能作為`, or `仍需進一步確認`:
+- Treat the cluster as an **upstream information-gap distress signal**, not a style defect to wipe away.
+- Do **not** delete those sentences (hides missing evidence) and do **not** force a rewrite to sound more certain (triggers hallucinations).
+- Instead, output a concise **Author Follow-Up Question List** mapping each hedge back to the missing experiment detail, dataset check, research purpose, or causal link. Rewrite only after those gaps are answered.

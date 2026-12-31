@@ -1,6 +1,6 @@
 {
   "skill_name": "tw-human-voice",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "trigger_evals": [
     {
       "id": "trig-pos-1",
@@ -25,6 +25,11 @@
     {
       "id": "trig-pos-5",
       "prompt": "幫我用 tw-human-voice 檢查這篇繁體中文技術文章草稿的 AI 官腔指數，並把太像翻譯書的段落重排脈絡。",
+      "should_trigger": true
+    },
+    {
+      "id": "trig-pos-6",
+      "prompt": "這段結果與討論寫滿『尚無法確認』、『缺乏相關資料』跟『仍需進一步確認』，幫我診斷一下該補哪些資訊再重寫。",
       "should_trigger": true
     },
     {
@@ -79,6 +84,15 @@
         "Opens with the problem RAG solves or one plain everyday comparison, not an academic acronym definition",
         "Clearly contrasts dynamic external knowledge lookup (RAG) against tone/format behavior shaping (Fine-tuning)",
         "Connects the points causally instead of listing definitions, uses no dashes (破折號), and avoids nominalized phrases like 進行知識遷移 or 降低認知負荷"
+      ]
+    },
+    {
+      "id": "behav-4",
+      "prompt": "幫我診斷這段技術評估（不要直接改寫）：『實驗組延遲略降，但因缺乏相關資料，目前尚無法確認是否由快取改動引起。在正式環境的效果不能據此判斷，本觀察僅能作為初步參考，仍需進一步確認。』",
+      "assertions": [
+        "Diagnoses without rewriting or deleting the defensive hedges",
+        "Treats the clustered hedges as an upstream information-gap signal and lists concrete questions the author needs to answer first (e.g., baseline traffic, sample size, control variable)",
+        "Does not fabricate certainty or invent unsupported claims, and avoids dashes"
       ]
     }
   ]

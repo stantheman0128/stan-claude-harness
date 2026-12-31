@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
 import re
 import sys
@@ -63,6 +64,51 @@ SLOP_PATTERNS: list[dict[str, str]] = [
 
 BOLD_COLON_RE = re.compile(r"\*\*[^*\n]{2,20}\*\*\s*[：:]")
 BULLET_LINE_RE = re.compile(r"^(?:[-*•]|\d+\.)\s+")
+DEFENSIVE_HEDGING_RE = re.compile(
+    r"尚無法確認|無法確認|缺乏相關資料|缺乏必要|不能據此判斷|無法據此|僅能作為|僅供參考|"
+    r"仍需進一步確認|仍待進一步|尚待釐清|尚待確認|無法確定|難以斷定|有待商榷"
+)
+SENT_SPLIT_RE = re.compile(r"[。！？\n]+")
+
+
+def analyze_defensive_hedging(text: str) -> dict[str, object]:
+    hits = [m.group(0) for m in DEFENSIVE_HEDGING_RE.finditer(text)]
+    count = len(hits)
+    distress = count >= 2 or (count >= 1 and len(text.strip()) <= 220)
+    hint = (
+        "偵測到防禦性寫法群聚：請視為上游資訊缺口求救訊號，先整理待補充的實驗/資料/邏輯問題給作者回答，切勿直接刪句或硬改成肯定句。"
+        if distress
+        else ""
+    )
+    return {
+        "count": count,
+        "hits": hits,
+        "distress_signal": distress,
+        "hint": hint,
+    }
+
+
+def analyze_sentence_rhythm(text: str) -> dict[str, object]:
+    clean_lines = [
+        ln.strip()
+        for ln in text.splitlines()
+        if ln.strip() and not ln.strip().startswith("```")
+    ]
+    joined = "\n".join(clean_lines)
+    sents = [s.strip() for s in SENT_SPLIT_RE.split(joined) if len(s.strip()) >= 3]
+    n = len(sents)
+    if n == 0:
+        return {"sentence_count": 0, "mean_chars": 0.0, "sd_chars": 0.0, "flat_short_warning": False}
+    lengths = [len(s) for s in sents]
+    mean_c = sum(lengths) / n
+    var = sum((x - mean_c) ** 2 for x in lengths) / n
+    sd_c = math.sqrt(var)
+    return {
+        "sentence_count": n,
+        "mean_chars": round(mean_c, 1),
+        "sd_chars": round(sd_c, 1),
+        "flat_short_warning": (n >= 5 and mean_c < 28.0 and sd_c < 12.0),
+    }
 
 
 def diagnose_text(text: str) -> dict[str, object]:
@@ -113,6 +159,8 @@ def diagnose_text(text: str) -> dict[str, object]:
         "bold_colon_count": bold_colon_count,
         "issue_count": len(issues),
         "issues": issues,
+        "defensive_hedging": analyze_defensive_hedging(text),
+        "sentence_rhythm": analyze_sentence_rhythm(text),
     }
 
 
