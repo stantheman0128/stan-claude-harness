@@ -428,7 +428,7 @@ function handleApiError(error: unknown): string {
           return `Error: API request failed with status ${error.response.status}`;
       }
     } else if (error.code === "ECONNABORTED") {
-      return "Error: Request timed out. Please try again.";
+      return "Error: Request timed out. If this call changes something, check whether it went through before trying again.";
     }
   }
   return `Error: Unexpected error occurred: ${error instanceof Error ? error.message : String(error)}`;
@@ -672,7 +672,7 @@ function handleApiError(error: unknown): string {
           return `Error: API request failed with status ${error.response.status}`;
       }
     } else if (error.code === "ECONNABORTED") {
-      return "Error: Request timed out. Please try again.";
+      return "Error: Request timed out. If this call changes something, check whether it went through before trying again.";
     }
   }
   return `Error: Unexpected error occurred: ${error instanceof Error ? error.message : String(error)}`;

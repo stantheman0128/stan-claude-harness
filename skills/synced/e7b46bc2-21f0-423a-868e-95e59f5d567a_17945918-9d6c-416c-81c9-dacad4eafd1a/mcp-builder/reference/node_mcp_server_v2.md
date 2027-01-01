@@ -174,7 +174,7 @@ if (!response.ok) throw new ApiError(response.status);
 
 - Send whatever the API requires (API key, `User-Agent`, version header) here, in one place
 - Tool handlers pass `ctx.mcpReq.signal`, so a cancelled call also cancels its upstream request
-- Map HTTP statuses and timeouts to messages that say how to recover (`httpErrorMessage` in the complete example): "Rate limit exceeded. Wait a minute before making more requests."
+- Map HTTP statuses and timeouts to messages that say how to recover (`httpErrorMessage` in the complete example): "Rate limit exceeded. Wait a minute before making more requests." A call that changes something may have gone through despite a timeout, so don't answer it with "Try again": say to check first.
 - `ApiError` takes its message from `httpErrorMessage` and keeps the HTTP status, so a caller can treat a 404 differently from a 401 or a 429
 - Tool handlers can let these errors propagate: the SDK turns anything a tool handler throws into an `isError: true` result whose text is the error's `message`
 

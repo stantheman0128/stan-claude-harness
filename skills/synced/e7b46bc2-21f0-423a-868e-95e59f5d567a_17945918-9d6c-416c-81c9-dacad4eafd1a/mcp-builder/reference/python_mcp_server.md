@@ -234,7 +234,7 @@ def _handle_api_error(e: Exception) -> str:
             return "Error: Rate limit exceeded. Please wait before making more requests."
         return f"Error: API request failed with status {e.response.status_code}"
     elif isinstance(e, httpx.TimeoutException):
-        return "Error: Request timed out. Please try again."
+        return "Error: Request timed out. If this call changes something, check whether it went through before trying again."
     return f"Error: Unexpected error occurred: {type(e).__name__}"
 ```
 
@@ -416,7 +416,7 @@ def _handle_api_error(e: Exception) -> str:
             return "Error: Rate limit exceeded. Please wait before making more requests."
         return f"Error: API request failed with status {e.response.status_code}"
     elif isinstance(e, httpx.TimeoutException):
-        return "Error: Request timed out. Please try again."
+        return "Error: Request timed out. If this call changes something, check whether it went through before trying again."
     return f"Error: Unexpected error occurred: {type(e).__name__}"
 
 # Tool definitions
